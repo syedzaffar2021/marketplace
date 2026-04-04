@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class PosTransactionModel extends Model
+{
+    protected $table = 'pos_transactions';
+    protected $primaryKey = 'id';
+    protected $allowedFields = [
+        'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
+    ];
+    protected $useTimestamps = true;
+    protected $returnType = 'array';
+
+    public function getByType(string $type, ?string $period = null)
+    {
+        $builder = $this->where('type', $type);
+
+        if ($period === 'today') {
+            $builder->where('DATE(date)', date('Y-m-d'));
+        } elseif ($period === 'week') {
+            $builder->where('date >=', date('Y-m-d H:i:s', strtotime('-7 days')));
+        } elseif ($period === 'month') {
+            $builder->where('date >=', date('Y-m-01 00:00:00'));
+        } elseif ($period === 'year') {
+            $builder->where('date >=', date('Y-01-01 00:00:00'));
+        }
+
+        return $builder->findAll();
+    }
+}

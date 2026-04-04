@@ -1,0 +1,433 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Controllers\BaseController;
+use App\Models\ProductModel;
+use App\Models\CompanyModel;
+use App\Models\CustomerModel;
+use App\Models\PosTransactionModel;
+
+class Pos extends BaseController
+{
+    protected $productModel;
+    protected $companyModel;
+    protected $customerModel;
+    protected $transactionModel;
+
+    public function __construct()
+    {
+        $this->productModel = new ProductModel();
+        $this->companyModel = new CompanyModel();
+        $this->customerModel = new CustomerModel();
+        $this->transactionModel = new PosTransactionModel();
+    }
+
+    public function index()
+    {
+        return view('pos/index', ['initialPanel' => 'dashboard']);
+    }
+
+    protected function isApiRequest(): bool
+    {
+        $accept = strtolower((string) $this->request->getHeaderLine('Accept'));
+        $isJsonAccept = str_contains($accept, 'application/json');
+        $forceApi = $this->request->getGet('api') === '1' || $this->request->getGet('format') === 'json';
+
+        return $this->request->isAJAX() || $isJsonAccept || $forceApi;
+    }
+
+    protected function getJsonOrPost(): array
+    {
+        $data = (array) $this->request->getJSON(true);
+        if (empty($data)) {
+            $data = $this->request->getPost();
+        }
+        return is_array($data) ? $data : [];
+    }
+
+    protected function normalizeTransactionItems(array $post, ?string $type): array
+    {
+        $rawItems = $post['items'] ?? [];
+        if (! is_array($rawItems) || empty($rawItems)) {
+            if (empty($post['product_id'])) {
+                return [];
+            }
+
+            $rawItems = [[
+                'product_id' => $post['product_id'] ?? null,
+                'quantity' => $post['quantity'] ?? 0,
+                'unit' => $post['unit'] ?? null,
+                'rate' => $post['rate'] ?? 0,
+                'total' => $post['total'] ?? 0,
+            ]];
+        }
+
+        $items = [];
+        foreach ($rawItems as $rawItem) {
+            if (! is_array($rawItem) || empty($rawItem['product_id'])) {
+                continue;
+            }
+
+            $productId = (int) $rawItem['product_id'];
+            $product = $this->productModel->find($productId);
+            if (! $product) {
+                continue;
+            }
+
+            $quantity = (float) ($rawItem['quantity'] ?? 0);
+            $rate = (float) ($rawItem['rate'] ?? 0);
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            if ($rate <= 0) {
+                $rate = $type === 'advance_purchase'
+                    ? (float) ($product['cost_rate'] ?? 0)
+                    : (float) ($product['sale_rate'] ?? 0);
+            }
+
+            $unit = trim((string) ($rawItem['unit'] ?? $product['unit'] ?? ''));
+            $lineTotal = (float) ($rawItem['total'] ?? ($quantity * $rate));
+
+            $items[] = [
+                'product_id' => $productId,
+                'product_name' => (string) ($product['name'] ?? ''),
+                'category' => (string) ($product['category'] ?? ''),
+                'quantity' => $quantity,
+                'unit' => $unit,
+                'rate' => $rate,
+                'total' => $lineTotal,
+            ];
+        }
+
+        return $items;
+    }
+
+    public function products()
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return view('pos/index', ['initialPanel' => 'products']);
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            $post = $this->getJsonOrPost();
+
+            // debug data on development
+            // return $this->response->setJSON([
+            //     'method' => $this->request->getMethod(),
+            //     'rawBody' => $this->request->getBody(),
+            //     'post' => $this->request->getPost(),
+            //     'json' => $this->request->getJSON(true),
+            //     'data' => $post,
+            // ]);
+
+            $data = [
+                'name' => $post['name'] ?? null,
+                'category' => $post['category'] ?? null,
+                'unit' => $post['unit'] ?? null,
+                'stock' => isset($post['stock']) ? $post['stock'] : 0,
+                'cost_rate' => isset($post['cost_rate']) ? $post['cost_rate'] : 0,
+                'sale_rate' => isset($post['sale_rate']) ? $post['sale_rate'] : 0,
+            ];
+
+            if (!empty($post['id'])) {
+                $this->productModel->update($post['id'], $data);
+            } else {
+                $this->productModel->insert($data);
+            }
+
+            return $this->response->setJSON(['success' => true]);
+        }
+
+        return $this->response->setJSON($this->productModel->findAll());
+    }
+
+    public function productDelete($id)
+    {
+        $this->productModel->delete($id);
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function companies()
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return view('pos/index', ['initialPanel' => 'companies']);
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            $post = $this->getJsonOrPost();
+            $data = [
+                'name' => $post['name'] ?? null,
+                'contact' => $post['contact'] ?? null,
+                'address' => $post['address'] ?? null,
+            ];
+            if (!empty($post['id'])) {
+                $this->companyModel->update($post['id'], $data);
+                return $this->response->setJSON(['success' => true]);
+            } else {
+                $id = $this->companyModel->insert($data);
+                return $this->response->setJSON(['success' => true, 'id' => $id]);
+            }
+        }
+        return $this->response->setJSON($this->companyModel->findAll());
+    }
+
+    public function companyDelete($id)
+    {
+        $this->companyModel->delete($id);
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function customers()
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return view('pos/index', ['initialPanel' => 'customers']);
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            $post = $this->getJsonOrPost();
+            $data = [
+                'name' => $post['name'] ?? null,
+                'mobile' => $post['mobile'] ?? null,
+            ];
+            if (!empty($post['id'])) {
+                $this->customerModel->update($post['id'], $data);
+                return $this->response->setJSON(['success' => true]);
+            } else {
+                $id = $this->customerModel->insert($data);
+                return $this->response->setJSON(['success' => true, 'id' => $id]);
+            }
+        }
+        return $this->response->setJSON($this->customerModel->findAll());
+    }
+
+    public function customerDelete($id)
+    {
+        $this->customerModel->delete($id);
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function transactions()
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return view('pos/index', ['initialPanel' => 'transactions']);
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            $post = $this->getJsonOrPost();
+            $type = $post['type'] ?? null;
+
+            if($type === 'payment_received' && !empty($post['transaction_id'])) {
+                $transaction = $this->transactionModel->find($post['transaction_id']);
+                if ($transaction && !empty($transaction['customer_id'])) {
+                    $customerId = $transaction['customer_id'];
+                    $paymentAmount = (float) ($post['paid'] ?? 0);
+                    $totalPaidNow = (float)$transaction['paid'] + $paymentAmount;
+                    $newRemaining = (float)$transaction['total'] - $totalPaidNow;
+
+                    // Update the original transaction's paid and remaining amounts                    
+                    $this->transactionModel->update($post['transaction_id'], [
+                        'paid' => $totalPaidNow,
+                        'remaining' => $newRemaining,
+                    ]);
+
+                    $data = [
+                        'type' => $type,
+                        'prev_transaction_id' => $transaction['id'] ?? null,
+                        'product_id' => $transaction['product_id'] ?? null,
+                        'company_id' => $transaction['company_id'] ?? null,
+                        'customer_id' => $customerId,
+                        'quantity' => $transaction['quantity'] ?? null,
+                        'unit' => $transaction['unit'] ?? null,
+                        'rate' => (float)($transaction['rate'] ?? 0),
+                        'items' => $transaction['items'] ?? null,
+                        'total' => $transaction['total'] ?? null,
+                        'paid' => $paymentAmount,
+                        'remaining' => $newRemaining,
+                        'remarks' => $post['remarks'] ?? null,
+                        'delivery_date' => $post['delivery_date'] ?? null,
+                        'date' => date('Y-m-d H:i:s'),
+                    ];
+
+                    $this->transactionModel->insert($data);
+                    $this->customerModel->updateBalance($customerId, 0, $paymentAmount);
+
+                    return $this->response->setJSON(['success' => true]);
+                }
+            }
+
+            $items = $this->normalizeTransactionItems($post, $type);
+            $qty = 0.0;
+            foreach ($items as $item) {
+                $qty += (float) ($item['quantity'] ?? 0);
+            }
+
+            $total = ! empty($items)
+                ? array_reduce($items, static fn (float $carry, array $item): float => $carry + (float) ($item['total'] ?? 0), 0.0)
+                : (float)($post['total'] ?? 0);
+            $paid = (float)($post['paid'] ?? 0);
+            $remaining = ($total - $paid);
+            $firstItem = $items[0] ?? null;
+
+            // Handle customer creation for sales
+            $customerId = $post['customer_id'] ?? null;
+            $customerWasCreated = false;
+            if ($type === 'sale' && empty($customerId) && !empty($post['customer_name']) && !empty($post['customer_mobile'])) {
+                $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
+                if ($existingCustomer) {
+                    $customerId = $existingCustomer['id'];
+                } else {
+                    $this->customerModel->insert([
+                        'name' => $post['customer_name'],
+                        'mobile' => $post['customer_mobile'],
+                        'total_purchases' => $total,
+                        'total_paid' => $paid,
+                        'balance' => $remaining,
+                    ]);
+                    $customerId = $this->customerModel->getInsertID();
+                    $customerWasCreated = true;
+                }
+            }
+
+            $data = [
+                'type' => $type,
+                'product_id' => $firstItem['product_id'] ?? ($post['product_id'] ?? null),
+                'company_id' => $post['company_id'] ?? null,
+                'customer_id' => $customerId,
+                'quantity' => $qty,
+                'unit' => $firstItem['unit'] ?? ($post['unit'] ?? null),
+                'rate' => (float)($firstItem['rate'] ?? ($post['rate'] ?? 0)),
+                'items' => ! empty($items) ? json_encode($items) : null,
+                'total' => $total,
+                'paid' => $paid,
+                'remaining' => $remaining,
+                'remarks' => $post['remarks'] ?? null,
+                'delivery_date' => $post['delivery_date'] ?? null,
+                'date' => date('Y-m-d H:i:s'),
+            ];
+
+            $this->transactionModel->insert($data);
+
+            foreach ($items as $item) {
+                if ($type === 'sale' && !empty($item['product_id'])) {
+                    $this->productModel->adjustStock((int)$item['product_id'], -(float) $item['quantity']);
+                }
+                if ($type === 'purchase' && !empty($item['product_id'])) {
+                    $this->productModel->adjustStock((int)$item['product_id'], (float) $item['quantity']);
+                }
+                if ($type === 'advance_purchase' && !empty($item['product_id'])) {
+                    $this->productModel->adjustStock((int)$item['product_id'], (float) $item['quantity']);
+                }
+            }
+
+            if ($type === 'sale' && !empty($customerId) && ! $customerWasCreated && method_exists($this->customerModel, 'updateBalance')) {
+                $this->customerModel->updateBalance((int)$customerId, $total, $paid);
+            }
+
+            return $this->response->setJSON(['success' => true]);
+        }
+
+        return $this->response->setJSON($this->transactionModel->findAll());
+    }
+
+    public function transactionDelete($id)
+    {
+        $this->transactionModel->delete($id);
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function pendingPayments()
+    {
+        return view('pos/index', ['initialPanel' => 'pending-payments']);
+    }
+
+    public function sale()
+    {
+        return view('pos/index', ['initialPanel' => 'sale']);
+    }
+
+    public function purchase()
+    {
+        return view('pos/index', ['initialPanel' => 'purchase']);
+    }
+
+    public function report($period = 'week')
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return view('pos/index', ['initialPanel' => 'report']);
+        }
+
+        $summary = [
+            'sale' => $this->transactionModel->getByType('sale', $period),
+            'purchase' => $this->transactionModel->getByType('purchase', $period),
+            'payments' => $this->transactionModel->getByType('payment_received', $period),
+        ];
+        return $this->response->setJSON($summary);
+    }
+
+    /**
+     * Seed sample ASMASHAH data for quick API testing
+     * (public, no session filter)
+     */
+    public function seedAsmashahData()
+    {
+        // Reset existing data for repeatable tests (optional):
+        $db = \Config\Database::connect();
+        $db->table('products')->truncate();
+        $db->table('companies')->truncate();
+        $db->table('customers')->truncate();
+        $db->table('pos_transactions')->truncate();
+
+        // Sample products from asmashah:
+        $products = [
+            ['name' => '3 Sutar', 'category' => 'steel', 'unit' => 'kg', 'stock' => 5000, 'cost_rate' => 58000, 'sale_rate' => 62],
+            ['name' => '4 Sutar', 'category' => 'steel', 'unit' => 'kg', 'stock' => 4500, 'cost_rate' => 60000, 'sale_rate' => 64],
+            ['name' => 'Cherat Cement', 'category' => 'cement', 'unit' => 'bag', 'stock' => 300, 'cost_rate' => 350, 'sale_rate' => 380],
+            ['name' => 'Lucky Cement', 'category' => 'cement', 'unit' => 'bag', 'stock' => 250, 'cost_rate' => 355, 'sale_rate' => 385],
+            ['name' => 'Building Wire', 'category' => 'other', 'unit' => 'kg', 'stock' => 500, 'cost_rate' => 100, 'sale_rate' => 110],
+        ];
+
+        foreach ($products as $product) {
+            $this->productModel->insert($product);
+        }
+
+        // sample companies:
+        $companies = [
+            ['name' => 'Mughal Steel', 'contact' => '0333-1234567', 'address' => 'Lahore'],
+            ['name' => 'Agha Steel', 'contact' => '0333-7654321', 'address' => 'Karachi'],
+        ];
+
+        foreach ($companies as $company) {
+            $this->companyModel->insert($company);
+        }
+
+        // sample customers:
+        $customers = [
+            ['name' => 'Ali Khan', 'mobile' => '0311-0000000', 'total_purchases' => 0, 'total_paid' => 0, 'balance' => 0],
+            ['name' => 'Ayesha Noor', 'mobile' => '0321-1111111', 'total_purchases' => 0, 'total_paid' => 0, 'balance' => 0],
+        ];
+
+        foreach ($customers as $customer) {
+            $this->customerModel->insert($customer);
+        }
+
+        // sample transactions:
+        $transactions = [
+            ['type' => 'sale', 'product_id' => 1, 'company_id' => null, 'customer_id' => 1, 'quantity' => 100, 'unit' => 'kg', 'rate' => 62, 'total' => 6200, 'paid' => 6200, 'remaining' => 0, 'remarks' => 'Steel sale', 'date' => date('Y-m-d H:i:s')],
+            ['type' => 'purchase', 'product_id' => 3, 'company_id' => 1, 'customer_id' => null, 'quantity' => 50, 'unit' => 'bag', 'rate' => 350, 'total' => 17500, 'paid' => 17500, 'remaining' => 0, 'remarks' => 'Cement purchase', 'date' => date('Y-m-d H:i:s')],
+        ];
+
+        foreach ($transactions as $tx) {
+            $this->transactionModel->insert($tx);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'products' => $this->productModel->findAll(),
+            'companies' => $this->companyModel->findAll(),
+            'customers' => $this->customerModel->findAll(),
+            'transactions' => $this->transactionModel->findAll(),
+        ]);
+    }
+}

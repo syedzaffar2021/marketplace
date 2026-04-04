@@ -1,0 +1,1157 @@
+<?= $this->extend('layouts/main') ?>
+<?= $this->section('pageTitle') ?>Construction POS<?= $this->endSection() ?>
+
+<?= $this->section('content') ?>
+<div class="card">
+    <div class="card-body">
+        <ul class="nav nav-tabs" id="posTabs" role="tablist" style="font-size: 0.9em;">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="navDashboard" type="button" role="tab" aria-selected="true">
+                    <i class="fa fa-tachometer-alt"></i> Dashboard
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navProducts" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-cubes"></i> Products
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navCompanies" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-building"></i> Suppliers
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navCustomers" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-users"></i> Customers
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navSale" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-shopping-cart"></i> Sale
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navPurchase" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-shopping-bag"></i> Purchase
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navTransactions" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-exchange-alt"></i> Transactions
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navPendingPayments" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-clock"></i> Pending Payments
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navReport" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-chart-bar"></i> Reports
+                </button>
+            </li>
+        </ul>
+        <div id="posContent"></div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+const apiUrl = '<?= site_url('pos') ?>';
+const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
+let state = { products: [], companies: [], customers: [], transactions: [] };
+let saleCart = [];
+let advanceCart = [];
+
+function parseAmount(value) {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatAmount(value) {
+    return parseAmount(value).toFixed(2);
+}
+
+function getProduct(productId) {
+    return state.products.find(product => String(product.id) === String(productId)) || null;
+}
+
+function getCustomer(customerId) {
+    return state.customers.find(customer => String(customer.id) === String(customerId)) || null;
+}
+
+function getCompany(companyId) {
+    return state.companies.find(company => String(company.id) === String(companyId)) || null;
+}
+
+function normalizeItem(item) {
+    const product = getProduct(item.product_id);
+    const quantity = parseAmount(item.quantity);
+    const rate = parseAmount(item.rate);
+    const total = parseAmount(item.total || (quantity * rate));
+
+    return {
+        product_id: item.product_id,
+        product_name: item.product_name || product?.name || 'N/A',
+        category: item.category || product?.category || '',
+        quantity,
+        unit: item.unit || product?.unit || '',
+        rate,
+        total
+    };
+}
+
+function getTransactionItems(tx) {
+    if (tx.items) {
+        try {
+            const parsed = JSON.parse(tx.items);
+            if (Array.isArray(parsed) && parsed.length) {
+                return parsed.map(normalizeItem);
+            }
+        } catch (error) {
+            console.warn('Invalid transaction items JSON', error);
+        }
+    }
+
+    if (tx.product_id) {
+        return [normalizeItem({
+            product_id: tx.product_id,
+            quantity: tx.quantity,
+            unit: tx.unit,
+            rate: tx.rate,
+            total: tx.total
+        })];
+    }
+
+    return [];
+}
+
+function getItemNames(items) {
+    const names = items.map(item => item.product_name).filter(Boolean);
+    if (!names.length) {
+        return 'N/A';
+    }
+    if (names.length <= 2) {
+        return names.join(', ');
+    }
+    return `${names[0]}, ${names[1]} +${names.length - 2} more`;
+}
+
+function getItemQuantitySummary(items) {
+    if (!items.length) {
+        return '0';
+    }
+    return items.map(item => `${formatAmount(item.quantity)} ${item.unit}`.trim()).join(', ');
+}
+
+function getItemsTableRows(items) {
+    return items.map(item => `
+        <tr>
+            <td>${item.product_name}</td>
+            <td>${formatAmount(item.quantity)}</td>
+            <td>${item.unit}</td>
+            <td>${formatAmount(item.rate)}</td>
+            <td>${formatAmount(item.total)}</td>
+        </tr>
+    `).join('');
+}
+
+async function fetchAll() {
+    const [products, companies, customers, transactions] = await Promise.all([
+        fetch(apiUrl + '/products?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
+        fetch(apiUrl + '/companies?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
+        fetch(apiUrl + '/customers?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
+        fetch(apiUrl + '/transactions?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
+    ]);
+
+    state.products = products;
+    state.companies = companies;
+    state.customers = customers;
+    state.transactions = transactions;
+}
+
+function renderDashboard() {
+    const today = new Date();
+    let totalSale = 0;
+    let totalPurchase = 0;
+    let totalPayments = 0;
+
+    state.transactions.forEach(tx => {
+        const txDate = new Date(tx.date);
+        if (txDate.toDateString() !== today.toDateString()) {
+            return;
+        }
+
+        if (tx.type === 'sale') totalSale += parseAmount(tx.total);
+        if (tx.type === 'advance_purchase' || tx.type === 'purchase') totalPurchase += parseAmount(tx.total);
+        if (tx.type === 'payment_received') totalPayments += parseAmount(tx.paid);
+    });
+
+    document.getElementById('posContent').innerHTML = `
+        <div class="row mb-3">
+            <div class="col"><div class="alert alert-info">Today Sales: Rs ${totalSale.toLocaleString()}</div></div>
+            <div class="col"><div class="alert alert-success">Today Purchases: Rs ${totalPurchase.toLocaleString()}</div></div>
+            <div class="col"><div class="alert alert-warning">Today Payments: Rs ${totalPayments.toLocaleString()}</div></div>
+        </div>
+        <h5>Top Products</h5>
+        <table class="table table-sm">
+            <thead><tr><th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th></tr></thead>
+            <tbody>${state.products.map(product => `<tr><td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td></tr>`).join('')}</tbody>
+        </table>
+    `;
+}
+
+function renderProducts() {
+    document.getElementById('posContent').innerHTML = `
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <h5>Add / Edit Product</h5>
+                <form id="productForm">
+                    <input type="hidden" id="prodId" />
+                    <div class="form-group mb-3"><label>Product Name</label><input class="form-control" id="prodName" placeholder="Name" required /></div>
+                    <div class="form-group mb-3"><label>Category</label><select class="form-control" id="prodCategory"><option value="steel">Steel</option><option value="cement">Cement</option><option value="other">Other</option></select></div>
+                    <div class="form-group mb-3"><label>Unit</label><input class="form-control" id="prodUnit" placeholder="Unit" value="kg" required /></div>
+                    <div class="form-group mb-3"><label>Stock</label><input type="number" step="0.01" class="form-control" id="prodStock" placeholder="Stock" required /></div>
+                    <div class="form-group mb-3"><label>Cost Rate</label><input type="number" step="0.01" class="form-control" id="prodCost" placeholder="Cost Rate" required /></div>
+                    <div class="form-group mb-3"><label>Sale Rate</label><input type="number" step="0.01" class="form-control" id="prodSale" placeholder="Sale Rate" required /></div>
+                    <button class="btn btn-primary btn-sm">Save</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="resetProductForm()">Clear</button>
+                </form>
+            </div>
+            <div class="col-md-9">
+                <h5>Products</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th><th>Actions</th></tr></thead>
+                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td><td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td><td><button class="btn btn-sm btn-info" onclick="loadProduct(${product.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.id})">Del</button></td></tr>`).join('')}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('productForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const payload = {
+            id: document.getElementById('prodId').value,
+            name: document.getElementById('prodName').value,
+            category: document.getElementById('prodCategory').value,
+            unit: document.getElementById('prodUnit').value,
+            stock: document.getElementById('prodStock').value,
+            cost_rate: document.getElementById('prodCost').value,
+            sale_rate: document.getElementById('prodSale').value,
+        };
+
+        await fetch(apiUrl + '/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        await loadData();
+        renderProducts();
+    });
+}
+
+function loadProduct(id) {
+    const product = getProduct(id);
+    if (!product) return;
+    document.getElementById('prodId').value = product.id;
+    document.getElementById('prodName').value = product.name;
+    document.getElementById('prodCategory').value = product.category;
+    document.getElementById('prodUnit').value = product.unit;
+    document.getElementById('prodStock').value = product.stock;
+    document.getElementById('prodCost').value = product.cost_rate;
+    document.getElementById('prodSale').value = product.sale_rate;
+}
+
+function resetProductForm() {
+    document.getElementById('prodId').value = '';
+    document.getElementById('prodName').value = '';
+    document.getElementById('prodCategory').value = 'steel';
+    document.getElementById('prodUnit').value = 'kg';
+    document.getElementById('prodStock').value = '';
+    document.getElementById('prodCost').value = '';
+    document.getElementById('prodSale').value = '';
+}
+
+async function deleteProduct(id) {
+    if (!confirm('Delete product?')) return;
+    await fetch(apiUrl + '/products/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderProducts();
+}
+
+function renderCompanies() {
+    document.getElementById('posContent').innerHTML = `
+        <div class="row">
+            <div class="col-md-4">
+                <h5>Supplier</h5>
+                <form id="companyForm">
+                    <input type="hidden" id="compId" />
+                    <div class="form-group mb-3"><label>Company Name</label><input class="form-control" id="compName" placeholder="Name" required></div>
+                    <div class="form-group mb-3"><label>Contact</label><input class="form-control" id="compContact" placeholder="Contact"></div>
+                    <div class="form-group mb-3"><label>Address</label><input class="form-control" id="compAddress" placeholder="Address"></div>
+                    <button class="btn btn-primary btn-sm">Save</button>
+                </form>
+            </div>
+            <div class="col-md-8">
+                <h5>Supplier List</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Address</th><th>Action</th></tr></thead>
+                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-sm btn-info" onclick="loadCompany(${company.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCompany(${company.id})">Del</button></td></tr>`).join('')}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('companyForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const payload = {
+            id: document.getElementById('compId').value,
+            name: document.getElementById('compName').value,
+            contact: document.getElementById('compContact').value,
+            address: document.getElementById('compAddress').value
+        };
+
+        await fetch(apiUrl + '/companies', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        await loadData();
+        renderCompanies();
+    });
+}
+
+function loadCompany(id) {
+    const company = getCompany(id);
+    if (!company) return;
+    document.getElementById('compId').value = company.id;
+    document.getElementById('compName').value = company.name;
+    document.getElementById('compContact').value = company.contact;
+    document.getElementById('compAddress').value = company.address;
+}
+
+async function deleteCompany(id) {
+    if (!confirm('Delete supplier?')) return;
+    await fetch(apiUrl + '/companies/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderCompanies();
+}
+
+function renderCustomers() {
+    document.getElementById('posContent').innerHTML = `
+        <div class="row">
+            <div class="col-md-4">
+                <h5>Customer</h5>
+                <form id="customerForm">
+                    <input type="hidden" id="custId" />
+                    <div class="form-group mb-3"><label>Name</label><input class="form-control" id="custName" placeholder="Name" required></div>
+                    <div class="form-group mb-3"><label>Mobile</label><input class="form-control" id="custMobile" placeholder="Mobile" required></div>
+                    <button class="btn btn-primary btn-sm">Save</button>
+                </form>
+            </div>
+            <div class="col-md-8">
+                <h5>Customer List</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
+                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-sm btn-info" onclick="loadCustomer(${customer.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${customer.id})">Del</button></td></tr>`).join('')}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('customerForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const payload = {
+            id: document.getElementById('custId').value,
+            name: document.getElementById('custName').value,
+            mobile: document.getElementById('custMobile').value
+        };
+
+        await fetch(apiUrl + '/customers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        await loadData();
+        renderCustomers();
+    });
+}
+
+function loadCustomer(id) {
+    const customer = getCustomer(id);
+    if (!customer) return;
+    document.getElementById('custId').value = customer.id;
+    document.getElementById('custName').value = customer.name;
+    document.getElementById('custMobile').value = customer.mobile;
+}
+
+async function deleteCustomer(id) {
+    if (!confirm('Delete customer?')) return;
+    await fetch(apiUrl + '/customers/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderCustomers();
+}
+
+function renderSale(type = 'sale') {
+    if (type === 'purchase') {
+        document.getElementById('posContent').innerHTML = `
+            <div class="card">
+                <div class="card-body">
+                    <h5>Advance Purchase Cart</h5>
+                    <div class="row">
+                        <div class="col-lg-4">
+                            <div class="form-group mb-3">
+                                <label>Supplier / Company</label>
+                                <select class="form-control" id="advCompany">
+                                    <option value="">Select Company</option>
+                                    ${state.companies.map(company => `<option value="${company.id}">${company.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Product Category</label>
+                                <select class="form-control" id="advCategory" onchange="loadAdvProducts()">
+                                    <option value="steel">Steel</option>
+                                    <option value="cement">Cement</option>
+                                    <option value="other">Other Products</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Product</label>
+                                <select class="form-control" id="advProduct" onchange="updateAdvProductDetails()"></select>
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Quantity</label>
+                                <input type="number" class="form-control" id="advQty" placeholder="Quantity" step="0.01" oninput="calcAdvLineTotal()">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Unit</label>
+                                <input type="text" class="form-control" id="advUnit" placeholder="Unit">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Locked Rate</label>
+                                <input type="number" class="form-control" id="advRate" step="0.01" oninput="calcAdvLineTotal()">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Line Total</label>
+                                <input type="number" class="form-control" id="advLineTotal" step="0.01" readonly>
+                            </div>
+                            <button class="btn btn-outline-primary mb-3" onclick="addAdvanceItem()">Add To Cart</button>
+                            <div class="form-group mb-3">
+                                <label>Amount Paid (Advance)</label>
+                                <input type="number" class="form-control" id="advAmount" placeholder="Amount paid now" step="0.01" oninput="updateAdvanceTotals()">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Expected Delivery Date</label>
+                                <input type="date" class="form-control" id="advDelivery">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Cart Total</label>
+                                <input type="number" class="form-control" id="advCartTotal" readonly step="0.01">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Remaining</label>
+                                <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
+                            </div>
+                            <button class="btn btn-success" onclick="saveAdvancePurchase()">Save Advance Purchase</button>
+                            <button class="btn btn-info" onclick="printSale('purchase')">Print Receipt</button>
+                        </div>
+                        <div class="col-lg-8">
+                            <h6>Advance Purchase Cart</h6>
+                            <div id="advanceCartArea" class="mb-4"></div>
+                            <h6>Pending Advance Purchases</h6>
+                            <table class="table table-sm">
+                                <thead><tr><th>Date</th><th>Company</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+                                <tbody>${state.transactions.filter(tx => tx.type === 'advance_purchase').map(tx => {
+                                    const items = getTransactionItems(tx);
+                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'purchase')">Del</button></td></tr>`;
+                                }).join('') || '<tr><td colspan="7">No pending advance purchases</td></tr>'}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        loadAdvProducts();
+        renderAdvanceCart();
+        updateAdvanceTotals();
+        return;
+    }
+
+    document.getElementById('posContent').innerHTML = `
+        <div class="card">
+            <div class="card-body">
+                <h5>Sale Cart</h5>
+                <div class="row">
+                    <div class="col-lg-4">
+                        <div class="form-group mb-3">
+                            <label>Customer Name</label>
+                            <input type="text" class="form-control" id="saleCustomer" placeholder="Customer name">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Mobile</label>
+                            <input type="text" class="form-control" id="saleMobile" placeholder="03XXXXXXXXX">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Category</label>
+                            <select class="form-control" id="saleCategory" onchange="loadSaleProducts()">
+                                <option value="steel">Steel</option>
+                                <option value="cement">Cement</option>
+                                <option value="other">Other Products</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Product</label>
+                            <select class="form-control" id="saleProduct" onchange="updateSaleProductDetails()"></select>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Quantity</label>
+                            <input type="number" class="form-control" id="saleQty" placeholder="Quantity" step="0.01" oninput="calcSaleLineTotal()">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Unit</label>
+                            <input type="text" class="form-control" id="saleUnit" placeholder="Unit">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Rate</label>
+                            <input type="number" class="form-control" id="saleRate" step="0.01" oninput="calcSaleLineTotal()">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Line Total</label>
+                            <input type="number" class="form-control" id="saleLineTotal" step="0.01" readonly>
+                        </div>
+                        <button class="btn btn-outline-primary mb-3" onclick="addSaleItem()">Add To Cart</button>
+                        <div class="form-group mb-3">
+                            <label>Cart Total</label>
+                            <input type="number" class="form-control" id="saleTotal" readonly step="0.01">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Amount Received</label>
+                            <input type="number" class="form-control" id="saleReceived" step="0.01" oninput="calcRemaining()">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Remaining</label>
+                            <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
+                        </div>
+                        <button class="btn btn-success" onclick="saveSale()">Save Sale</button>
+                        <button class="btn btn-info" onclick="printSale('sale')">Print Receipt</button>
+                    </div>
+                    <div class="col-lg-8">
+                        <h6>Sale Cart</h6>
+                        <div id="saleCartArea" class="mb-4"></div>
+                        <h6>Recent Sales</h6>
+                        <table class="table table-sm">
+                            <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+                            <tbody>${state.transactions.filter(tx => tx.type === 'sale').map(tx => {
+                                const items = getTransactionItems(tx);
+                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button></td></tr>`;
+                            }).join('') || '<tr><td colspan="7">No sales yet</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    loadSaleProducts();
+    renderSaleCart();
+    calcRemaining();
+}
+
+function renderSaleCart() {
+    const container = document.getElementById('saleCartArea');
+    if (!container) return;
+
+    if (!saleCart.length) {
+        container.innerHTML = '<div class="alert alert-light border">No items in the cart yet.</div>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="table table-sm">
+            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
+            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeSaleItem(${index})">Remove</button></td></tr>`).join('')}</tbody>
+        </table>
+    `;
+}
+
+function renderAdvanceCart() {
+    const container = document.getElementById('advanceCartArea');
+    if (!container) return;
+
+    if (!advanceCart.length) {
+        container.innerHTML = '<div class="alert alert-light border">No items in the cart yet.</div>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="table table-sm">
+            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
+            <tbody>${advanceCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeAdvanceItem(${index})">Remove</button></td></tr>`).join('')}</tbody>
+        </table>
+    `;
+}
+
+function loadSaleProducts() {
+    const category = document.getElementById('saleCategory')?.value;
+    const select = document.getElementById('saleProduct');
+    if (!select) return;
+
+    const products = state.products.filter(product => product.category === category);
+    select.innerHTML = products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}">${product.name}</option>`).join('');
+    updateSaleProductDetails();
+}
+
+function updateSaleProductDetails() {
+    const select = document.getElementById('saleProduct');
+    const option = select?.selectedOptions?.[0];
+    if (!option) {
+        document.getElementById('saleRate').value = '';
+        document.getElementById('saleUnit').value = '';
+        document.getElementById('saleLineTotal').value = '';
+        return;
+    }
+
+    document.getElementById('saleRate').value = option.dataset.rate || '';
+    document.getElementById('saleUnit').value = option.dataset.unit || '';
+    calcSaleLineTotal();
+}
+
+function calcSaleLineTotal() {
+    const quantity = parseAmount(document.getElementById('saleQty')?.value);
+    const rate = parseAmount(document.getElementById('saleRate')?.value);
+    const total = quantity * rate;
+    const field = document.getElementById('saleLineTotal');
+    if (field) field.value = total ? formatAmount(total) : '';
+}
+
+function addSaleItem() {
+    const productId = document.getElementById('saleProduct').value;
+    const product = getProduct(productId);
+    const quantity = parseAmount(document.getElementById('saleQty').value);
+    const unit = document.getElementById('saleUnit').value;
+    const rate = parseAmount(document.getElementById('saleRate').value);
+
+    if (!product || quantity <= 0 || rate <= 0) {
+        alert('Select a product and enter a valid quantity and rate.');
+        return;
+    }
+
+    saleCart.push(normalizeItem({
+        product_id: product.id,
+        product_name: product.name,
+        category: product.category,
+        quantity,
+        unit,
+        rate,
+        total: quantity * rate
+    }));
+
+    document.getElementById('saleQty').value = '';
+    calcSaleLineTotal();
+    renderSaleCart();
+    updateSaleTotals();
+}
+
+function removeSaleItem(index) {
+    saleCart.splice(index, 1);
+    renderSaleCart();
+    updateSaleTotals();
+}
+
+function updateSaleTotals() {
+    const total = saleCart.reduce((sum, item) => sum + parseAmount(item.total), 0);
+    document.getElementById('saleTotal').value = formatAmount(total);
+    calcRemaining();
+}
+
+function calcRemaining() {
+    const total = parseAmount(document.getElementById('saleTotal')?.value);
+    const paid = parseAmount(document.getElementById('saleReceived')?.value);
+    const remaining = total - paid;
+    const field = document.getElementById('saleRemaining');
+    if (field) field.value = formatAmount(remaining);
+}
+
+function loadAdvProducts() {
+    const category = document.getElementById('advCategory')?.value;
+    const select = document.getElementById('advProduct');
+    if (!select) return;
+
+    const products = state.products.filter(product => product.category === category);
+    select.innerHTML = products.map(product => `<option value="${product.id}" data-rate="${product.cost_rate}" data-unit="${product.unit}">${product.name}</option>`).join('');
+    updateAdvProductDetails();
+}
+
+function updateAdvProductDetails() {
+    const select = document.getElementById('advProduct');
+    const option = select?.selectedOptions?.[0];
+    if (!option) {
+        document.getElementById('advRate').value = '';
+        document.getElementById('advUnit').value = '';
+        document.getElementById('advLineTotal').value = '';
+        return;
+    }
+
+    document.getElementById('advRate').value = option.dataset.rate || '';
+    document.getElementById('advUnit').value = option.dataset.unit || '';
+    calcAdvLineTotal();
+}
+
+function calcAdvLineTotal() {
+    const quantity = parseAmount(document.getElementById('advQty')?.value);
+    const rate = parseAmount(document.getElementById('advRate')?.value);
+    const total = quantity * rate;
+    const field = document.getElementById('advLineTotal');
+    if (field) field.value = total ? formatAmount(total) : '';
+}
+
+function addAdvanceItem() {
+    const productId = document.getElementById('advProduct').value;
+    const product = getProduct(productId);
+    const quantity = parseAmount(document.getElementById('advQty').value);
+    const unit = document.getElementById('advUnit').value;
+    const rate = parseAmount(document.getElementById('advRate').value);
+
+    if (!product || quantity <= 0 || rate <= 0) {
+        alert('Select a product and enter a valid quantity and rate.');
+        return;
+    }
+
+    advanceCart.push(normalizeItem({
+        product_id: product.id,
+        product_name: product.name,
+        category: product.category,
+        quantity,
+        unit,
+        rate,
+        total: quantity * rate
+    }));
+
+    document.getElementById('advQty').value = '';
+    calcAdvLineTotal();
+    renderAdvanceCart();
+    updateAdvanceTotals();
+}
+
+function removeAdvanceItem(index) {
+    advanceCart.splice(index, 1);
+    renderAdvanceCart();
+    updateAdvanceTotals();
+}
+
+function updateAdvanceTotals() {
+    const total = advanceCart.reduce((sum, item) => sum + parseAmount(item.total), 0);
+    const paid = parseAmount(document.getElementById('advAmount')?.value);
+    const remaining = total - paid;
+    const totalField = document.getElementById('advCartTotal');
+    const remainingField = document.getElementById('advRemaining');
+    if (totalField) totalField.value = formatAmount(total);
+    if (remainingField) remainingField.value = formatAmount(remaining);
+}
+
+async function saveSale() {
+    if (!saleCart.length) {
+        alert('Add at least one product to the cart.');
+        return;
+    }
+
+    const payload = {
+        type: 'sale',
+        customer_name: document.getElementById('saleCustomer').value,
+        customer_mobile: document.getElementById('saleMobile').value,
+        items: saleCart,
+        total: parseAmount(document.getElementById('saleTotal').value),
+        paid: parseAmount(document.getElementById('saleReceived').value),
+        remaining: parseAmount(document.getElementById('saleRemaining').value)
+    };
+
+    await fetch(apiUrl + '/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    saleCart = [];
+    await loadData();
+    renderSale('sale');
+}
+
+async function saveAdvancePurchase() {
+    if (!advanceCart.length) {
+        alert('Add at least one product to the cart.');
+        return;
+    }
+
+    const companyId = document.getElementById('advCompany').value;
+    if (!companyId) {
+        alert('Select a supplier first.');
+        return;
+    }
+
+    const payload = {
+        type: 'advance_purchase',
+        company_id: companyId,
+        items: advanceCart,
+        paid: parseAmount(document.getElementById('advAmount').value),
+        total: parseAmount(document.getElementById('advCartTotal').value),
+        remaining: parseAmount(document.getElementById('advRemaining').value),
+        delivery_date: document.getElementById('advDelivery').value || null
+    };
+
+    await fetch(apiUrl + '/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    advanceCart = [];
+    await loadData();
+    renderSale('purchase');
+}
+
+function buildReceiptData(type, source) {
+    if (type === 'sale') {
+        return {
+            title: 'Sale Receipt',
+            partyLabel: 'Customer',
+            partyName: source.customer || 'Walk-in Customer',
+            items: source.items || [],
+            total: parseAmount(source.total),
+            paid: parseAmount(source.paid),
+            remaining: parseAmount(source.remaining),
+            footer: 'Thank you for your business!'
+        };
+    }
+
+    return {
+        title: 'Advance Purchase Receipt',
+        partyLabel: 'Supplier',
+        partyName: source.supplier || 'N/A',
+        items: source.items || [],
+        total: parseAmount(source.total),
+        paid: parseAmount(source.paid),
+        remaining: parseAmount(source.remaining),
+        delivery: source.delivery || 'N/A',
+        footer: 'Thank you!'
+    };
+}
+
+function printHtml(html) {
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.print();
+}
+
+function printSale(type) {
+    if (type === 'sale') {
+        if (!saleCart.length) {
+            alert('Add items to the sale cart first.');
+            return;
+        }
+
+        const data = buildReceiptData('sale', {
+            customer: document.getElementById('saleCustomer').value,
+            items: saleCart,
+            total: document.getElementById('saleTotal').value,
+            paid: document.getElementById('saleReceived').value,
+            remaining: document.getElementById('saleRemaining').value
+        });
+
+        printHtml(generateReceiptHTML(data, 'sale'));
+        return;
+    }
+
+    if (!advanceCart.length) {
+        alert('Add items to the advance purchase cart first.');
+        return;
+    }
+
+    const data = buildReceiptData('purchase', {
+        supplier: getCompany(document.getElementById('advCompany').value)?.name || '',
+        items: advanceCart,
+        total: document.getElementById('advCartTotal').value,
+        paid: document.getElementById('advAmount').value,
+        remaining: document.getElementById('advRemaining').value,
+        delivery: document.getElementById('advDelivery').value || 'N/A'
+    });
+
+    printHtml(generateReceiptHTML(data, 'purchase'));
+}
+
+function generateReceiptHTML(data, type, date = null) {
+    const receiptDate = date ? new Date(date).toLocaleDateString() : new Date().toLocaleDateString();
+    const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
+
+    return `
+    <html>
+    <head>
+        <title>${data.title}</title>
+        <style>
+            body { font-family: 'Courier New', monospace; font-size: 12px; margin: 20px; }
+            .center { text-align: center; }
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            th, td { border: 1px solid #000; padding: 5px; text-align: left; }
+            .total { font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <div class="center">
+            <h2>Construction POS</h2>
+            <p>${data.title}</p>
+            <p>Date: ${receiptDate}</p>
+        </div>
+        <p>${data.partyLabel}: ${data.partyName}</p>
+        <table>
+            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
+            ${getItemsTableRows(data.items)}
+        </table>
+        <p class="total">Total: Rs ${formatAmount(data.total)}</p>
+        <p>Paid: Rs ${formatAmount(data.paid)}</p>
+        <p>Remaining: Rs ${formatAmount(data.remaining)}</p>
+        ${deliveryLine}
+        <div class="center"><p>${data.footer}</p></div>
+    </body>
+    </html>
+    `;
+}
+
+function printTransaction(id) {
+    const tx = state.transactions.find(transaction => transaction.id == id);
+    if (!tx) return;
+
+    const items = getTransactionItems(tx);
+    if (tx.type === 'sale') {
+        printHtml(generateReceiptHTML(buildReceiptData('sale', {
+            customer: getCustomer(tx.customer_id)?.name || 'N/A',
+            items,
+            total: tx.total,
+            paid: tx.paid,
+            remaining: tx.remaining
+        }), 'sale', tx.date));
+    }
+
+    if (tx.type === 'advance_purchase') {
+        printHtml(generateReceiptHTML(buildReceiptData('purchase', {
+            supplier: getCompany(tx.company_id)?.name || 'N/A',
+            items,
+            total: tx.total,
+            paid: tx.paid,
+            remaining: tx.remaining,
+            delivery: tx.delivery_date || 'N/A'
+        }), 'purchase', tx.date));
+    }
+}
+
+function renderTransactions() {
+    document.getElementById('posContent').innerHTML = `
+        <table class="table table-sm">
+            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
+            <tbody>${state.transactions.map(tx => {
+                const items = getTransactionItems(tx);
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'transactions')">Del</button></td></tr>`;
+            }).join('')}</tbody>
+        </table>
+    `;
+}
+
+async function deleteTransaction(id, panel = 'transactions') {
+    if (!confirm('Delete record?')) return;
+    await fetch(apiUrl + '/transactions/delete/' + id, { method: 'POST' });
+    await loadData();
+
+    if (panel === 'purchase') {
+        renderSale('purchase');
+        return;
+    }
+
+    renderTransactions();
+}
+
+function renderPendingPayments() {
+    const pendingSales = state.transactions.filter(tx => tx.type === 'sale' && parseAmount(tx.remaining) > 0);
+    document.getElementById('posContent').innerHTML = `
+        <h5>Pending Payments</h5>
+        <table class="table table-sm">
+            <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+            <tbody>${pendingSales.map(tx => {
+                const customer = getCustomer(tx.customer_id);
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button> <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button></td></tr>`;
+            }).join('')}</tbody>
+        </table>
+        <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
+            <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closeReceivePaymentForm()">&times;</div>
+            <h4>Receive Payment</h4>
+            <div class="form-group mb-3"><label>Transaction ID:</label><input type="text" class="form-control" id="rpTxId" readonly></div>
+            <div class="form-group mb-3"><label>Customer:</label><input type="text" class="form-control" id="rpCustomer" readonly></div>
+            <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="rpRemaining" readonly step="0.01"></div>
+            <div class="form-group mb-3"><label>Amount to Receive:</label><input type="number" class="form-control" id="rpAmount" placeholder="Enter amount" step="0.01" required></div>
+            <button class="btn btn-success" onclick="savePaymentReceipt()">Save & Print</button>
+            <button class="btn btn-secondary" onclick="closeReceivePaymentForm()">Cancel</button>
+        </div>
+        <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
+    `;
+}
+
+function openReceivePaymentForm(txId) {
+    const tx = state.transactions.find(transaction => transaction.id == txId);
+    if (!tx) return;
+
+    document.getElementById('rpTxId').value = tx.id;
+    document.getElementById('rpCustomer').value = getCustomer(tx.customer_id)?.name || 'N/A';
+    document.getElementById('rpRemaining').value = formatAmount(tx.remaining);
+    document.getElementById('rpAmount').value = '';
+    document.getElementById('receivePaymentModal').style.display = 'block';
+    document.getElementById('receivePaymentOverlay').style.display = 'block';
+}
+
+function closeReceivePaymentForm() {
+    document.getElementById('receivePaymentModal').style.display = 'none';
+    document.getElementById('receivePaymentOverlay').style.display = 'none';
+}
+
+async function savePaymentReceipt() {
+    const txId = parseInt(document.getElementById('rpTxId').value, 10);
+    const amount = parseAmount(document.getElementById('rpAmount').value);
+    const tx = state.transactions.find(transaction => transaction.id === txId);
+
+    if (!tx || amount <= 0) {
+        alert('Please enter a valid amount.');
+        return;
+    }
+
+    if (amount > parseAmount(tx.remaining)) {
+        alert('Amount cannot be greater than remaining balance');
+        return;
+    }
+
+    await fetch(apiUrl + '/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            type: 'payment_received',
+            transaction_id: txId,
+            paid: amount
+        })
+    });
+
+    const items = getTransactionItems(tx);
+    const newRemaining = parseAmount(tx.remaining) - amount;
+
+    await loadData();
+    printHtml(generatePaymentReceiptHTML({
+        customer: getCustomer(tx.customer_id)?.name || 'N/A',
+        items,
+        total: tx.total,
+        paid: amount,
+        remaining: newRemaining
+    }));
+
+    closeReceivePaymentForm();
+    renderPendingPayments();
+}
+
+function generatePaymentReceiptHTML(data) {
+    const receiptDate = new Date().toLocaleDateString();
+    return `
+    <html>
+    <head>
+        <title>Payment Receipt</title>
+        <style>
+            body { font-family: 'Courier New', monospace; font-size: 12px; margin: 20px; }
+            .center { text-align: center; }
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            th, td { border: 1px solid #000; padding: 5px; text-align: left; }
+            .total { font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <div class="center">
+            <h2>Construction POS</h2>
+            <p>Payment Receipt</p>
+            <p>Date: ${receiptDate}</p>
+        </div>
+        <p>Customer: ${data.customer}</p>
+        <table>
+            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
+            ${getItemsTableRows(data.items)}
+        </table>
+        <p class="total">Original Total: Rs ${formatAmount(data.total)}</p>
+        <p class="total">Amount Paid Today: Rs ${formatAmount(data.paid)}</p>
+        <p class="total">Remaining Balance: Rs ${formatAmount(data.remaining)}</p>
+        <div class="center"><p>Thank you for your payment!</p></div>
+    </body>
+    </html>
+    `;
+}
+
+function renderReports() {
+    document.getElementById('posContent').innerHTML = `
+        <div><button class="btn btn-sm btn-secondary" onclick="loadReport('today')">Today</button> <button class="btn btn-sm btn-secondary" onclick="loadReport('week')">Week</button> <button class="btn btn-sm btn-secondary" onclick="loadReport('month')">Month</button></div>
+        <div id="reportArea" class="mt-3"></div>
+    `;
+    loadReport('week');
+}
+
+async function loadReport(period) {
+    const data = await fetch(apiUrl + '/report/' + period + '?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json());
+    document.getElementById('reportArea').innerHTML = `
+        <h5>Sales Total: Rs ${data.sale.reduce((carry, item) => carry + parseAmount(item.total), 0)}</h5>
+        <h5>Purchase Total: Rs ${data.purchase.reduce((carry, item) => carry + parseAmount(item.total), 0)}</h5>
+        <h5>Payments: Rs ${data.payments.reduce((carry, item) => carry + parseAmount(item.paid), 0)}</h5>
+    `;
+}
+
+async function loadData() {
+    await fetchAll();
+}
+
+async function init() {
+    await loadData();
+
+    const bind = (id, fn) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.onclick = () => {
+            document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
+            element.classList.add('active');
+            fn();
+        };
+    };
+
+    bind('navDashboard', renderDashboard);
+    bind('navProducts', renderProducts);
+    bind('navCompanies', renderCompanies);
+    bind('navCustomers', renderCustomers);
+    bind('navSale', () => renderSale('sale'));
+    bind('navPurchase', () => renderSale('purchase'));
+    bind('navTransactions', renderTransactions);
+    bind('navPendingPayments', renderPendingPayments);
+    bind('navReport', renderReports);
+
+    const panel = initialPanel || 'dashboard';
+    switch (panel) {
+        case 'products': renderProducts(); break;
+        case 'companies': renderCompanies(); break;
+        case 'customers': renderCustomers(); break;
+        case 'sale': renderSale('sale'); break;
+        case 'purchase': renderSale('purchase'); break;
+        case 'transactions': renderTransactions(); break;
+        case 'pending-payments': renderPendingPayments(); break;
+        case 'report': renderReports(); break;
+        default: renderDashboard();
+    }
+
+    const activeId = 'nav' + panel.charAt(0).toUpperCase() + panel.slice(1);
+    document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
+    document.getElementById(activeId)?.classList.add('active');
+}
+
+init();
+</script>
+<?= $this->endSection() ?>
