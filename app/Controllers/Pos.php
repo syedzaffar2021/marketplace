@@ -227,10 +227,9 @@ class Pos extends BaseController
                     $newRemaining = (float)$transaction['total'] - $totalPaidNow;
 
                     // Update the original transaction's paid and remaining amounts                    
-                    $this->transactionModel->update($post['transaction_id'], [
-                        'paid' => $totalPaidNow,
-                        'remaining' => $newRemaining,
-                    ]);
+                    // $this->transactionModel->update($post['transaction_id'], [
+                    //     'remaining' => $newRemaining,
+                    // ]);
 
                     $data = [
                         'type' => $type,
@@ -251,7 +250,7 @@ class Pos extends BaseController
                     ];
 
                     $this->transactionModel->insert($data);
-                    $this->customerModel->updateBalance($customerId, 0, $paymentAmount);
+                    $this->customerModel->updateBalance($customerId, $transaction['total'] ?? 0, $paymentAmount);
 
                     return $this->response->setJSON(['success' => true]);
                 }
@@ -360,7 +359,7 @@ class Pos extends BaseController
 
         $summary = [
             'sale' => $this->transactionModel->getByType('sale', $period),
-            'purchase' => $this->transactionModel->getByType('purchase', $period),
+            'purchase' => $this->transactionModel->getByTypes(['purchase', 'advance_purchase'], $period),
             'payments' => $this->transactionModel->getByType('payment_received', $period),
         ];
         return $this->response->setJSON($summary);

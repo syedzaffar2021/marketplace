@@ -14,10 +14,8 @@ class PosTransactionModel extends Model
     protected $useTimestamps = true;
     protected $returnType = 'array';
 
-    public function getByType(string $type, ?string $period = null)
+    protected function applyPeriodFilter(self $builder, ?string $period = null): self
     {
-        $builder = $this->where('type', $type);
-
         if ($period === 'today') {
             $builder->where('DATE(date)', date('Y-m-d'));
         } elseif ($period === 'week') {
@@ -28,6 +26,18 @@ class PosTransactionModel extends Model
             $builder->where('date >=', date('Y-01-01 00:00:00'));
         }
 
-        return $builder->findAll();
+        return $builder;
+    }
+
+    public function getByType(string $type, ?string $period = null)
+    {
+        $builder = $this->where('type', $type);
+        return $this->applyPeriodFilter($builder, $period)->findAll();
+    }
+
+    public function getByTypes(array $types, ?string $period = null): array
+    {
+        $builder = $this->whereIn('type', $types);
+        return $this->applyPeriodFilter($builder, $period)->findAll();
     }
 }

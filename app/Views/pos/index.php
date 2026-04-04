@@ -63,6 +63,8 @@ const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
 let state = { products: [], companies: [], customers: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];
+let currentReportData = null;
+let currentReportPeriod = 'week';
 
 function parseAmount(value) {
     const parsed = parseFloat(value);
@@ -157,6 +159,165 @@ function getItemsTableRows(items) {
     `).join('');
 }
 
+function toDateKey(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0')
+    ].join('-');
+}
+
+function isToday(value) {
+    return toDateKey(value) === toDateKey(new Date());
+}
+
+function getTopProducts(transactions, limit = 5) {
+    const totals = new Map();
+    transactions.forEach(tx => {
+        getTransactionItems(tx).forEach(item => {
+            const key = String(item.product_id);
+            const current = totals.get(key) || {
+                product_id: item.product_id,
+                product_name: item.product_name,
+                quantity: 0,
+                total: 0
+            };
+            current.quantity += parseAmount(item.quantity);
+            current.total += parseAmount(item.total);
+            totals.set(key, current);
+        });
+    });
+
+    return Array.from(totals.values())
+        .sort((a, b) => b.quantity - a.quantity || b.total - a.total)
+        .slice(0, limit);
+}
+
+function getLowStockProducts(limit = 5, threshold = 20) {
+    return [...state.products]
+        .filter(product => parseAmount(product.stock) <= threshold)
+        .sort((a, b) => parseAmount(a.stock) - parseAmount(b.stock))
+        .slice(0, limit);
+}
+
+function getReportRowParty(tx, type) {
+    if (type === 'sale') {
+        return getCustomer(tx.customer_id)?.name || 'N/A';
+    }
+
+    return getCompany(tx.company_id)?.name || 'N/A';
+}
+
+function buildGroupedRows(transactions, type) {
+    const grouped = new Map();
+
+    transactions.forEach(tx => {
+        const key = toDateKey(tx.date) || 'unknown';
+        const current = grouped.get(key) || {
+            date: key,
+            count: 0,
+            total: 0,
+            paid: 0,
+            remaining: 0,
+            items: [],
+            parties: []
+        };
+
+        current.count += 1;
+        current.total += parseAmount(tx.total);
+        current.paid += parseAmount(tx.paid);
+        current.remaining += parseAmount(tx.remaining);
+        current.items.push(...getTransactionItems(tx));
+
+        const party = getReportRowParty(tx, type);
+        if (party && !current.parties.includes(party)) {
+            current.parties.push(party);
+        }
+
+        grouped.set(key, current);
+    });
+
+    return Array.from(grouped.values()).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function buildReportCsv(rows, title) {
+    const lines = [
+        [title, 'Date', 'Transactions', 'Parties', 'Items', 'Total', 'Paid', 'Remaining'].join(',')
+    ];
+
+    rows.forEach(row => {
+        lines.push([
+            title,
+            row.date,
+            row.count,
+            `"${row.parties.join(' | ').replace(/"/g, '""')}"`,
+            `"${getItemNames(row.items).replace(/"/g, '""')}"`,
+            formatAmount(row.total),
+            formatAmount(row.paid),
+            formatAmount(row.remaining)
+        ].join(','));
+    });
+
+    return lines.join('\n');
+}
+
+function downloadTextFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+function printReportSection(type) {
+    if (!currentReportData) return;
+
+    const rows = type === 'sale' ? currentReportData.salesRows : currentReportData.purchaseRows;
+    const title = type === 'sale' ? 'Sales Report' : 'Purchase Report';
+    const receiptDate = new Date().toLocaleDateString();
+    const html = `
+    <html>
+    <head>
+        <title>${title}</title>
+        <style>
+            body { font-family: Arial, sans-serif; margin: 20px; font-size: 12px; }
+            h2, h3, p { margin: 0 0 10px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+            th, td { border: 1px solid #000; padding: 6px; text-align: left; vertical-align: top; }
+        </style>
+    </head>
+    <body>
+        <h2>Construction POS</h2>
+        <h3>${title}</h3>
+        <p>Period: ${currentReportPeriod}</p>
+        <p>Printed: ${receiptDate}</p>
+        <table>
+            <thead><tr><th>Date</th><th>Transactions</th><th>Parties</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+            <tbody>${rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('')}</tbody>
+        </table>
+    </body>
+    </html>
+    `;
+
+    printHtml(html);
+}
+
+function downloadReportSection(type) {
+    if (!currentReportData) return;
+
+    const rows = type === 'sale' ? currentReportData.salesRows : currentReportData.purchaseRows;
+    const title = type === 'sale' ? 'sales' : 'purchases';
+    const csv = buildReportCsv(rows, title);
+    downloadTextFile(`${title}-${currentReportPeriod}.csv`, csv, 'text/csv;charset=utf-8');
+}
+
 async function fetchAll() {
     const [products, companies, customers, transactions] = await Promise.all([
         fetch(apiUrl + '/products?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
@@ -172,21 +333,17 @@ async function fetchAll() {
 }
 
 function renderDashboard() {
-    const today = new Date();
-    let totalSale = 0;
-    let totalPurchase = 0;
-    let totalPayments = 0;
+    const todayTransactions = state.transactions.filter(tx => isToday(tx.date));
+    const todaySales = todayTransactions.filter(tx => tx.type === 'sale');
+    const todayPurchases = todayTransactions.filter(tx => tx.type === 'purchase' || tx.type === 'advance_purchase');
+    const todayPayments = todayTransactions.filter(tx => tx.type === 'payment_received');
 
-    state.transactions.forEach(tx => {
-        const txDate = new Date(tx.date);
-        if (txDate.toDateString() !== today.toDateString()) {
-            return;
-        }
-
-        if (tx.type === 'sale') totalSale += parseAmount(tx.total);
-        if (tx.type === 'advance_purchase' || tx.type === 'purchase') totalPurchase += parseAmount(tx.total);
-        if (tx.type === 'payment_received') totalPayments += parseAmount(tx.paid);
-    });
+    const totalSale = todaySales.reduce((carry, tx) => carry + parseAmount(tx.total), 0);
+    const totalPurchase = todayPurchases.reduce((carry, tx) => carry + parseAmount(tx.total), 0);
+    const totalPayments = todayPayments.reduce((carry, tx) => carry + parseAmount(tx.paid), 0);
+    const lowStockProducts = getLowStockProducts();
+    const topSellingProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'sale'));
+    const topPurchasedProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'purchase' || tx.type === 'advance_purchase'));
 
     document.getElementById('posContent').innerHTML = `
         <div class="row mb-3">
@@ -194,11 +351,29 @@ function renderDashboard() {
             <div class="col"><div class="alert alert-success">Today Purchases: Rs ${totalPurchase.toLocaleString()}</div></div>
             <div class="col"><div class="alert alert-warning">Today Payments: Rs ${totalPayments.toLocaleString()}</div></div>
         </div>
-        <h5>Top Products</h5>
-        <table class="table table-sm">
-            <thead><tr><th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th></tr></thead>
-            <tbody>${state.products.map(product => `<tr><td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td></tr>`).join('')}</tbody>
-        </table>
+        <div class="row">
+            <div class="col-md-4">
+                <h5>Low Stock Products</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Stock</th><th>Unit</th></tr></thead>
+                    <tbody>${lowStockProducts.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <h5>Top Selling Products</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
+                    <tbody>${topSellingProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <h5>Top Purchases</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
+                    <tbody>${topPurchasedProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>
     `;
 }
 
@@ -925,7 +1100,10 @@ function printTransaction(id) {
     const tx = state.transactions.find(transaction => transaction.id == id);
     if (!tx) return;
 
-    const items = getTransactionItems(tx);
+    const originalTx = tx.prev_transaction_id
+        ? state.transactions.find(transaction => String(transaction.id) === String(tx.prev_transaction_id))
+        : null;
+    const items = getTransactionItems(tx).length ? getTransactionItems(tx) : getTransactionItems(originalTx || {});
     if (tx.type === 'sale') {
         printHtml(generateReceiptHTML(buildReceiptData('sale', {
             customer: getCustomer(tx.customer_id)?.name || 'N/A',
@@ -936,7 +1114,7 @@ function printTransaction(id) {
         }), 'sale', tx.date));
     }
 
-    if (tx.type === 'advance_purchase') {
+    if (tx.type === 'purchase' || tx.type === 'advance_purchase') {
         printHtml(generateReceiptHTML(buildReceiptData('purchase', {
             supplier: getCompany(tx.company_id)?.name || 'N/A',
             items,
@@ -946,6 +1124,16 @@ function printTransaction(id) {
             delivery: tx.delivery_date || 'N/A'
         }), 'purchase', tx.date));
     }
+
+    if (tx.type === 'payment_received') {
+        printHtml(generatePaymentReceiptHTML({
+            customer: getCustomer(tx.customer_id)?.name || 'N/A',
+            items,
+            total: tx.total,
+            paid: tx.paid,
+            remaining: tx.remaining
+        }, tx.date));
+    }
 }
 
 function renderTransactions() {
@@ -954,7 +1142,7 @@ function renderTransactions() {
             <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
             <tbody>${state.transactions.map(tx => {
                 const items = getTransactionItems(tx);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'transactions')">Del</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'transactions')">Del</button></td></tr>`;
             }).join('')}</tbody>
         </table>
     `;
@@ -1018,9 +1206,14 @@ function closeReceivePaymentForm() {
 async function savePaymentReceipt() {
     const txId = parseInt(document.getElementById('rpTxId').value, 10);
     const amount = parseAmount(document.getElementById('rpAmount').value);
-    const tx = state.transactions.find(transaction => transaction.id === txId);
+    const tx = state.transactions.find(transaction => String(transaction.id) === String(txId));
 
-    if (!tx || amount <= 0) {
+    if (!tx) {
+        alert('Transaction not found. Please reopen the receive payment form.');
+        return;
+    }
+
+    if (amount <= 0) {
         alert('Please enter a valid amount.');
         return;
     }
@@ -1056,8 +1249,8 @@ async function savePaymentReceipt() {
     renderPendingPayments();
 }
 
-function generatePaymentReceiptHTML(data) {
-    const receiptDate = new Date().toLocaleDateString();
+function generatePaymentReceiptHTML(data, date = null) {
+    const receiptDate = date ? new Date(date).toLocaleDateString() : new Date().toLocaleDateString();
     return `
     <html>
     <head>
@@ -1092,18 +1285,77 @@ function generatePaymentReceiptHTML(data) {
 
 function renderReports() {
     document.getElementById('posContent').innerHTML = `
-        <div><button class="btn btn-sm btn-secondary" onclick="loadReport('today')">Today</button> <button class="btn btn-sm btn-secondary" onclick="loadReport('week')">Week</button> <button class="btn btn-sm btn-secondary" onclick="loadReport('month')">Month</button></div>
+        <div class="mb-3">
+            <button class="btn btn-sm btn-secondary" onclick="loadReport('today')">Today</button>
+            <button class="btn btn-sm btn-secondary" onclick="loadReport('week')">Week</button>
+            <button class="btn btn-sm btn-secondary" onclick="loadReport('month')">Month</button>
+        </div>
         <div id="reportArea" class="mt-3"></div>
     `;
     loadReport('week');
 }
 
 async function loadReport(period) {
+    currentReportPeriod = period;
     const data = await fetch(apiUrl + '/report/' + period + '?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json());
+    const salesRows = buildGroupedRows(data.sale || [], 'sale');
+    const purchaseRows = buildGroupedRows(data.purchase || [], 'purchase');
+    const totalSales = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
+    const totalSalesPaid = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+    const totalPurchases = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
+    const totalPurchasesPaid = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+    const totalPayments = (data.payments || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+
+    currentReportData = {
+        ...data,
+        salesRows,
+        purchaseRows
+    };
+
     document.getElementById('reportArea').innerHTML = `
-        <h5>Sales Total: Rs ${data.sale.reduce((carry, item) => carry + parseAmount(item.total), 0)}</h5>
-        <h5>Purchase Total: Rs ${data.purchase.reduce((carry, item) => carry + parseAmount(item.total), 0)}</h5>
-        <h5>Payments: Rs ${data.payments.reduce((carry, item) => carry + parseAmount(item.paid), 0)}</h5>
+        <div class="row mb-3">
+            <div class="col-md-4"><div class="alert alert-info">Sales Total: Rs ${formatAmount(totalSales)}</div></div>
+            <div class="col-md-4"><div class="alert alert-success">Purchases Total: Rs ${formatAmount(totalPurchases)}</div></div>
+            <div class="col-md-4"><div class="alert alert-warning">Payments Received: Rs ${formatAmount(totalPayments)}</div></div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0">Sales Report</h5>
+                            <div>
+                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('sale')">Print</button>
+                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('sale')">Download CSV</button>
+                            </div>
+                        </div>
+                        <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)}</p>
+                        <table class="table table-sm">
+                            <thead><tr><th>Date</th><th>Transactions</th><th>Customers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+                            <tbody>${salesRows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="mb-0">Purchase Report</h5>
+                            <div>
+                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('purchase')">Print</button>
+                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('purchase')">Download CSV</button>
+                            </div>
+                        </div>
+                        <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)}</p>
+                        <table class="table table-sm">
+                            <thead><tr><th>Date</th><th>Transactions</th><th>Suppliers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+                            <tbody>${purchaseRows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     `;
 }
 
