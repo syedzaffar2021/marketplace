@@ -24,6 +24,7 @@ $routes->group('pos', [], static function ($routes) {
     $routes->get('products', 'Pos::products');
     $routes->post('products', 'Pos::products');
     $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');
+    $routes->get('products/image/(:segment)', 'Pos::productImage/$1');
 
     $routes->get('companies', 'Pos::companies');
     $routes->post('companies', 'Pos::companies');
@@ -40,6 +41,7 @@ $routes->group('pos', [], static function ($routes) {
     $routes->post('transactions', 'Pos::transactions');
     $routes->post('transactions/delete/(:num)', 'Pos::transactionDelete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
+    $routes->get('pending-purchases', 'Pos::pendingPurchases');
     $routes->get('report/(:segment)', 'Pos::report/$1');
 });
 
@@ -49,6 +51,7 @@ $routes->group('api/pos', [], static function ($routes) {
     $routes->get('products', 'Pos::products');
     $routes->post('products', 'Pos::products');
     $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');
+    $routes->get('products/image/(:segment)', 'Pos::productImage/$1');
 
     $routes->get('companies', 'Pos::companies');
     $routes->post('companies', 'Pos::companies');
@@ -62,6 +65,7 @@ $routes->group('api/pos', [], static function ($routes) {
     $routes->post('transactions', 'Pos::transactions');
     $routes->post('transactions/delete/(:num)', 'Pos::transactionDelete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
+    $routes->get('pending-purchases', 'Pos::pendingPurchases');
     $routes->get('report/(:segment)', 'Pos::report/$1');
 });
 

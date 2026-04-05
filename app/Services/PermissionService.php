@@ -16,6 +16,11 @@ class PermissionService
         $this->authConfig     = $config ?? config(AuthGroups::class);
     }
 
+    protected function hasGroupPermissionsTable(): bool
+    {
+        return in_array('group_permissions', $this->groupPermModel->db->listTables(), true);
+    }
+
     /**
      * Get all groups with their combined (static + DB) permissions.
      */
@@ -23,9 +28,10 @@ class PermissionService
     {
         $groups = $this->authConfig->groups;
         $matrix = $this->authConfig->matrix ?? [];
+        $hasTable = $this->hasGroupPermissionsTable();
 
         foreach ($groups as $alias => &$group) {
-            $dbRow = $this->groupPermModel->getByGroup($alias);
+            $dbRow = $hasTable ? $this->groupPermModel->getByGroup($alias) : null;
             $dbPerms = $dbRow['permissions'] ?? [];
 
             $merged = array_unique(array_merge(
@@ -53,7 +59,7 @@ class PermissionService
     public function getGroupPermissions(string $group): array
     {
         $base = $this->authConfig->matrix[$group] ?? [];
-        $db   = $this->groupPermModel->getByGroup($group);
+        $db   = $this->hasGroupPermissionsTable() ? $this->groupPermModel->getByGroup($group) : null;
         $extra = $db['permissions'] ?? [];
 
         return array_unique(array_merge($base, $extra));
@@ -64,6 +70,10 @@ class PermissionService
      */
     public function setGroupPermissions(string $group, array $permissions): bool
     {
+        if (! $this->hasGroupPermissionsTable()) {
+            throw new \RuntimeException('The group_permissions table is missing. Please run the latest migrations first.');
+        }
+
         $existing = $this->groupPermModel->getByGroup($group);
         $data = [
             'group_name'  => $group,

@@ -19,10 +19,24 @@ class Permissions extends BaseController
 
     public function index(): string
     {
-        $users = $this->userModel
+        $userEntities = $this->userModel
             ->select('id, username')
             ->orderBy('username', 'ASC')
             ->findAll();
+
+        $users = array_map(static function ($user): array {
+            if ($user instanceof User) {
+                return [
+                    'id' => $user->id,
+                    'username' => $user->username ?? '',
+                ];
+            }
+
+            return [
+                'id' => $user['id'] ?? null,
+                'username' => $user['username'] ?? '',
+            ];
+        }, $userEntities);
 
         return view('pages/permissions', [
             'title' => 'Permissions Manager',

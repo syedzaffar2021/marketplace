@@ -15,6 +15,7 @@ class Settings extends BaseController
 
         $dateFormat = (string) (setting('App.dateFormat') ?? 'M j, Y');
         $timeFormat = (string) (setting('App.timeFormat') ?? 'g:i A');
+        $posType    = (string) (setting('Site.posType') ?? 'construction');
 
         $groups = config('AuthGroups')->groups ?? [];
         $defaultGroup = (string) (setting('AuthGroups.defaultGroup') ?? 'user');
@@ -57,6 +58,7 @@ class Settings extends BaseController
             'currentTZ'       => $currentTZ,
             'dateFormat'      => $dateFormat,
             'timeFormat'      => $timeFormat,
+            'posType'         => $posType,
             'groups'          => $groups,
             'defaultGroup'    => $defaultGroup,
             'rememberOptions' => $rememberOptions,
@@ -78,6 +80,7 @@ class Settings extends BaseController
             $siteName        = trim((string) $this->request->getPost('siteName'));
             $siteDescription = trim((string) $this->request->getPost('siteDescription'));
             $siteKeyWords    = trim((string) $this->request->getPost('siteKeyWords'));
+            $posType         = trim((string) $this->request->getPost('posType'));
             $siteOnline      = $this->request->getPost('siteOnline') === '1';
 
             $appTimezone     = trim((string) $this->request->getPost('appTimezone'));
@@ -94,9 +97,14 @@ class Settings extends BaseController
                 return $this->response->setJSON(['success' => false, 'message' => 'Idle timeout must be between 1 and 240 minutes.'])
                     ->setStatusCode(400);
             }
+            if (! in_array($posType, ['construction', 'store', 'pharmacy', 'restaurant'], true)) {
+                return $this->response->setJSON(['success' => false, 'message' => 'Invalid POS type selected.'])
+                    ->setStatusCode(400);
+            }
 
             // Save settings
             $settings->set('Site.siteName', $siteName);
+            $settings->set('Site.posType', $posType);
             $settings->set('Site.siteDescription', $siteDescription);
             $settings->set('Site.siteKeyWords', $siteKeyWords);
             $settings->set('Site.siteOnline', $siteOnline);

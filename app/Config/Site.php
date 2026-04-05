@@ -37,6 +37,7 @@ class Site extends BaseConfig
      * The name that should be displayed for the site.
      */
     public $siteName = 'Construction POS';
+    public $posType = 'construction';
     public $siteDescription = 'Swat Labs - Construction Point of Sale System';
     public $siteKeyWords = 'construction, pos, point of sale, swat labs';
 

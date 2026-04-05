@@ -7,6 +7,7 @@ use App\Models\ProductModel;
 use App\Models\CompanyModel;
 use App\Models\CustomerModel;
 use App\Models\PosTransactionModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Pos extends BaseController
 {
@@ -25,7 +26,10 @@ class Pos extends BaseController
 
     public function index()
     {
-        return view('pos/index', ['initialPanel' => 'dashboard']);
+        return view('pos/index', [
+            'initialPanel' => 'dashboard',
+            'posType' => (string) (setting('Site.posType') ?? 'construction'),
+        ]);
     }
 
     protected function isApiRequest(): bool
@@ -39,10 +43,18 @@ class Pos extends BaseController
 
     protected function getJsonOrPost(): array
     {
-        $data = (array) $this->request->getJSON(true);
+        $contentType = strtolower((string) $this->request->getHeaderLine('Content-Type'));
+
+        if (str_contains($contentType, 'application/json')) {
+            $data = (array) $this->request->getJSON(true);
+        } else {
+            $data = $this->request->getPost();
+        }
+
         if (empty($data)) {
             $data = $this->request->getPost();
         }
+
         return is_array($data) ? $data : [];
     }
 
@@ -104,14 +116,43 @@ class Pos extends BaseController
         return $items;
     }
 
+    protected function uploadProductImage(?array $currentProduct = null): ?string
+    {
+        $file = $this->request->getFile('image_file');
+
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            $existingImage = $this->request->getPost('existing_image');
+            return $existingImage !== null ? trim((string) $existingImage) : ($currentProduct['image'] ?? null);
+        }
+
+        $mimeType = (string) $file->getMimeType();
+        if (! str_starts_with($mimeType, 'image/')) {
+            throw new \RuntimeException('Only image files are allowed for product images.');
+        }
+
+        $uploadPath = WRITEPATH . 'uploads/pos-products';
+        if (! is_dir($uploadPath)) {
+            mkdir($uploadPath, 0775, true);
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($uploadPath, $newName);
+
+        return $newName;
+    }
+
     public function products()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
-            return view('pos/index', ['initialPanel' => 'products']);
+            return view('pos/index', [
+                'initialPanel' => 'products',
+                'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            ]);
         }
 
         if ($this->request->getMethod() === 'POST') {
             $post = $this->getJsonOrPost();
+            $currentProduct = ! empty($post['id']) ? $this->productModel->find($post['id']) : null;
 
             // debug data on development
             // return $this->response->setJSON([
@@ -122,13 +163,17 @@ class Pos extends BaseController
             //     'data' => $post,
             // ]);
 
+            $imagePath = $this->uploadProductImage($currentProduct);
+
             $data = [
+                'barcode' => $post['barcode'] ?? null,
                 'name' => $post['name'] ?? null,
                 'category' => $post['category'] ?? null,
                 'unit' => $post['unit'] ?? null,
                 'stock' => isset($post['stock']) ? $post['stock'] : 0,
                 'cost_rate' => isset($post['cost_rate']) ? $post['cost_rate'] : 0,
                 'sale_rate' => isset($post['sale_rate']) ? $post['sale_rate'] : 0,
+                'image' => $imagePath,
             ];
 
             if (!empty($post['id'])) {
@@ -149,10 +194,30 @@ class Pos extends BaseController
         return $this->response->setJSON(['success' => true]);
     }
 
+    public function productImage($filename)
+    {
+        $safeName = basename((string) $filename);
+        $path = WRITEPATH . 'uploads/pos-products/' . $safeName;
+
+        if ($safeName === '' || ! is_file($path)) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $mime = mime_content_type($path) ?: 'application/octet-stream';
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Cache-Control', 'public, max-age=86400')
+            ->setBody((string) file_get_contents($path));
+    }
+
     public function companies()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
-            return view('pos/index', ['initialPanel' => 'companies']);
+            return view('pos/index', [
+                'initialPanel' => 'companies',
+                'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            ]);
         }
 
         if ($this->request->getMethod() === 'POST') {
@@ -182,7 +247,10 @@ class Pos extends BaseController
     public function customers()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
-            return view('pos/index', ['initialPanel' => 'customers']);
+            return view('pos/index', [
+                'initialPanel' => 'customers',
+                'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            ]);
         }
 
         if ($this->request->getMethod() === 'POST') {
@@ -211,14 +279,17 @@ class Pos extends BaseController
     public function transactions()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
-            return view('pos/index', ['initialPanel' => 'transactions']);
+            return view('pos/index', [
+                'initialPanel' => 'transactions',
+                'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            ]);
         }
 
         if ($this->request->getMethod() === 'POST') {
             $post = $this->getJsonOrPost();
             $type = $post['type'] ?? null;
 
-            if($type === 'payment_received' && !empty($post['transaction_id'])) {
+            if ($type === 'payment_received' && !empty($post['transaction_id'])) {
                 $transaction = $this->transactionModel->find($post['transaction_id']);
                 if ($transaction && !empty($transaction['customer_id'])) {
                     $customerId = $transaction['customer_id'];
@@ -251,6 +322,42 @@ class Pos extends BaseController
 
                     $this->transactionModel->insert($data);
                     $this->customerModel->updateBalance($customerId, $transaction['total'] ?? 0, $paymentAmount);
+
+                    return $this->response->setJSON(['success' => true]);
+                }
+            }
+
+            if ($type === 'advance_payment' && !empty($post['transaction_id'])) {
+                $transaction = $this->transactionModel->find($post['transaction_id']);
+                if ($transaction && !empty($transaction['company_id'])) {
+                    $paymentAmount = (float) ($post['paid'] ?? 0);
+                    $totalPaidNow = (float) $transaction['paid'] + $paymentAmount;
+                    $newRemaining = (float) $transaction['total'] - $totalPaidNow;
+
+                    $this->transactionModel->update($post['transaction_id'], [
+                        'paid' => $totalPaidNow,
+                        'remaining' => $newRemaining,
+                    ]);
+
+                    $data = [
+                        'type' => $type,
+                        'prev_transaction_id' => $transaction['id'] ?? null,
+                        'product_id' => $transaction['product_id'] ?? null,
+                        'company_id' => $transaction['company_id'] ?? null,
+                        'customer_id' => $transaction['customer_id'] ?? null,
+                        'quantity' => $transaction['quantity'] ?? null,
+                        'unit' => $transaction['unit'] ?? null,
+                        'rate' => (float) ($transaction['rate'] ?? 0),
+                        'items' => $transaction['items'] ?? null,
+                        'total' => $transaction['total'] ?? null,
+                        'paid' => $paymentAmount,
+                        'remaining' => $newRemaining,
+                        'remarks' => $post['remarks'] ?? null,
+                        'delivery_date' => $post['delivery_date'] ?? null,
+                        'date' => date('Y-m-d H:i:s'),
+                    ];
+
+                    $this->transactionModel->insert($data);
 
                     return $this->response->setJSON(['success' => true]);
                 }
@@ -338,23 +445,43 @@ class Pos extends BaseController
 
     public function pendingPayments()
     {
-        return view('pos/index', ['initialPanel' => 'pending-payments']);
+        return view('pos/index', [
+            'initialPanel' => 'pending-payments',
+            'posType' => (string) (setting('Site.posType') ?? 'construction'),
+        ]);
+    }
+
+    public function pendingPurchases()
+    {
+        return view('pos/index', [
+            'initialPanel' => 'pending-purchases',
+            'posType' => (string) (setting('Site.posType') ?? 'construction'),
+        ]);
     }
 
     public function sale()
     {
-        return view('pos/index', ['initialPanel' => 'sale']);
+        return view('pos/index', [
+            'initialPanel' => 'sale',
+            'posType' => (string) (setting('Site.posType') ?? 'construction'),
+        ]);
     }
 
     public function purchase()
     {
-        return view('pos/index', ['initialPanel' => 'purchase']);
+        return view('pos/index', [
+            'initialPanel' => 'purchase',
+            'posType' => (string) (setting('Site.posType') ?? 'construction'),
+        ]);
     }
 
     public function report($period = 'week')
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
-            return view('pos/index', ['initialPanel' => 'report']);
+            return view('pos/index', [
+                'initialPanel' => 'report',
+                'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            ]);
         }
 
         $summary = [

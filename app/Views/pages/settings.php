@@ -41,6 +41,17 @@
                                 </div>
 
                                 <div class="col-md-4">
+                                    <label class="form-label">POS Type</label>
+                                    <select class="form-select form-select-sm" name="posType">
+                                        <option value="construction" <?= ($posType ?? 'construction') === 'construction' ? 'selected' : '' ?>>Construction</option>
+                                        <option value="store" <?= ($posType ?? '') === 'store' ? 'selected' : '' ?>>Store</option>
+                                        <option value="pharmacy" <?= ($posType ?? '') === 'pharmacy' ? 'selected' : '' ?>>Pharmacy</option>
+                                        <option value="restaurant" <?= ($posType ?? '') === 'restaurant' ? 'selected' : '' ?>>Restaurant</option>
+                                    </select>
+                                    <div class="form-text">Controls barcode/image fields and the POS sale layout.</div>
+                                </div>
+
+                                <div class="col-md-4">
                                     <label class="form-label">Timezone</label>
                                     <select class="form-control form-control-sm select2" name="appTimezone" id="appTimezone" required>
                                         <?php foreach ($tzList as $tz): ?>
