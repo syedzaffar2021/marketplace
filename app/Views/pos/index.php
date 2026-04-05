@@ -451,7 +451,7 @@ function renderProducts() {
                 <h5>Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th>${showBarcodeImage ? '<th>Barcode</th>' : ''}<th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
-                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-sm btn-info" onclick="loadProduct(${product.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.id})">Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-sm btn-info" onclick="loadProduct(${product.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -570,7 +570,7 @@ function renderCompanies() {
                 <h5>Supplier List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Address</th><th>Action</th></tr></thead>
-                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-sm btn-info" onclick="loadCompany(${company.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCompany(${company.id})">Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-sm btn-info" onclick="loadCompany(${company.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -628,7 +628,7 @@ function renderCustomers() {
                 <h5>Customer List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
-                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-sm btn-info" onclick="loadCustomer(${customer.id})">Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${customer.id})">Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-sm btn-info" onclick="loadCustomer(${customer.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -729,7 +729,7 @@ function renderSale(type = 'sale') {
                                 <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
                             </div>
                             <button class="btn btn-success" onclick="saveAdvancePurchase()">Save Advance Purchase</button>
-                            <button class="btn btn-info" onclick="printSale('purchase')">Print Receipt</button>
+                            <button class="btn btn-info" onclick="printSale('purchase')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                         </div>
                         <div class="col-lg-8">
                             <h6>Advance Purchase Cart</h6>
@@ -739,7 +739,7 @@ function renderSale(type = 'sale') {
                                 <thead><tr><th>Date</th><th>Company</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
                                 <tbody>${state.transactions.filter(tx => tx.type === 'advance_purchase').map(tx => {
                                     const items = getTransactionItems(tx);
-                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'purchase')">Del</button></td></tr>`;
+                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
                                 }).join('') || '<tr><td colspan="7">No pending advance purchases</td></tr>'}</tbody>
                             </table>
                         </div>
@@ -820,7 +820,7 @@ function renderSale(type = 'sale') {
                             <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
                         </div>
                         <button class="btn btn-success" onclick="saveSale()">Save Sale</button>
-                        <button class="btn btn-info" onclick="printSale('sale')">Print Receipt</button>
+                        <button class="btn btn-info" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                     <div class="col-lg-8">
                         <h6>Sale Cart</h6>
@@ -911,7 +911,7 @@ function renderRestaurantSale() {
                             <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
                         </div>
                         <button class="btn btn-success" onclick="saveSale()">Save Order</button>
-                        <button class="btn btn-info" onclick="printSale('sale')">Print Receipt</button>
+                        <button class="btn btn-info" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                 </div>
             </div>
@@ -1413,7 +1413,7 @@ function renderTransactions() {
             <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
             <tbody>${state.transactions.map(tx => {
                 const items = getTransactionItems(tx);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'transactions')">Del</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-sm btn-danger" onclick="deleteTransaction(${tx.id}, 'transactions')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
             }).join('')}</tbody>
         </table>
     `;
@@ -1440,7 +1440,7 @@ function renderPendingPayments() {
             <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
             <tbody>${pendingSales.map(tx => {
                 const customer = getCustomer(tx.customer_id);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button> <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})">WhatsApp</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})"><i class="fa-solid fa-receipt"></i>Receive</button> <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
             }).join('')}</tbody>
         </table>
         <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
@@ -1488,13 +1488,13 @@ function renderPendingPurchases() {
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
                     : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${company?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${company?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>
         <h5 class="mt-4">Purchase Payment Receipts</h5>
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
-            <tbody>${paymentReceipts.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
+            <tbody>${paymentReceipts.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
         <div id="receivePurchaseModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
             <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closePurchasePaymentForm()">&times;</div>
@@ -1746,8 +1746,8 @@ async function loadReport(period) {
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <h5 class="mb-0">Sales Report</h5>
                             <div>
-                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('sale')">Print</button>
-                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('sale')">Download CSV</button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('sale')"><i class="fa-solid fa-print"></i>Print</button>
+                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('sale')"><i class="fa-solid fa-download"></i>Download CSV</button>
                             </div>
                         </div>
                         <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)}</p>
@@ -1764,8 +1764,8 @@ async function loadReport(period) {
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <h5 class="mb-0">Purchase Report</h5>
                             <div>
-                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('purchase')">Print</button>
-                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('purchase')">Download CSV</button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="printReportSection('purchase')"><i class="fa-solid fa-print"></i>Print</button>
+                                <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('purchase')"><i class="fa-solid fa-download"></i>Download CSV</button>
                             </div>
                         </div>
                         <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)}</p>
