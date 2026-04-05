@@ -443,7 +443,7 @@ function renderProducts() {
                             <img id="prodImagePreview" src="" alt="Preview" style="display:none; max-width:100%; max-height:160px; object-fit:contain; border:1px solid #ddd; padding:4px;">
                         </div>
                     </div>` : ''}
-                    <button class="btn btn-primary btn-sm">Save</button>
+                    <button class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i>Save</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="resetProductForm()">Clear</button>
                 </form>
             </div>
@@ -451,7 +451,7 @@ function renderProducts() {
                 <h5>Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th>${showBarcodeImage ? '<th>Barcode</th>' : ''}<th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
-                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-sm btn-info" onclick="loadProduct(${product.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-sm btn-info" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -563,14 +563,14 @@ function renderCompanies() {
                     <div class="form-group mb-3"><label>Company Name</label><input class="form-control" id="compName" placeholder="Name" required></div>
                     <div class="form-group mb-3"><label>Contact</label><input class="form-control" id="compContact" placeholder="Contact"></div>
                     <div class="form-group mb-3"><label>Address</label><input class="form-control" id="compAddress" placeholder="Address"></div>
-                    <button class="btn btn-primary btn-sm">Save</button>
+                    <button class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i>Save</button>
                 </form>
             </div>
             <div class="col-md-8">
                 <h5>Supplier List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Address</th><th>Action</th></tr></thead>
-                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-sm btn-info" onclick="loadCompany(${company.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-sm btn-info" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -621,14 +621,14 @@ function renderCustomers() {
                     <input type="hidden" id="custId" />
                     <div class="form-group mb-3"><label>Name</label><input class="form-control" id="custName" placeholder="Name" required></div>
                     <div class="form-group mb-3"><label>Mobile</label><input class="form-control" id="custMobile" placeholder="Mobile" required></div>
-                    <button class="btn btn-primary btn-sm">Save</button>
+                    <button class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i>Save</button>
                 </form>
             </div>
             <div class="col-md-8">
                 <h5>Customer List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
-                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-sm btn-info" onclick="loadCustomer(${customer.id})"><i class="fa-solid fa-pen"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-sm btn-info" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
                 </table>
             </div>
         </div>
@@ -711,7 +711,7 @@ function renderSale(type = 'sale') {
                                 <label>Line Total</label>
                                 <input type="number" class="form-control" id="advLineTotal" step="0.01" readonly>
                             </div>
-                            <button class="btn btn-outline-primary mb-3" onclick="addAdvanceItem()">Add To Cart</button>
+                            <button class="btn btn-outline-primary mb-3" onclick="addAdvanceItem()"><i class="fa-solid fa-cart-plus"></i>Add To Cart</button>
                             <div class="form-group mb-3">
                                 <label>Amount Paid (Advance)</label>
                                 <input type="number" class="form-control" id="advAmount" placeholder="Amount paid now" step="0.01" oninput="updateAdvanceTotals()">
@@ -728,7 +728,7 @@ function renderSale(type = 'sale') {
                                 <label>Remaining</label>
                                 <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
                             </div>
-                            <button class="btn btn-success" onclick="saveAdvancePurchase()">Save Advance Purchase</button>
+                            <button class="btn btn-success" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Advance Purchase</button>
                             <button class="btn btn-info" onclick="printSale('purchase')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                         </div>
                         <div class="col-lg-8">
@@ -806,7 +806,7 @@ function renderSale(type = 'sale') {
                             <label>Line Total</label>
                             <input type="number" class="form-control" id="saleLineTotal" step="0.01" readonly>
                         </div>
-                        <button class="btn btn-outline-primary mb-3" onclick="addSaleItem()">Add To Cart</button>
+                        <button class="btn btn-outline-primary mb-3" onclick="addSaleItem()"><i class="fa-solid fa-cart-plus"></i>Add To Cart</button>
                         <div class="form-group mb-3">
                             <label>Cart Total</label>
                             <input type="number" class="form-control" id="saleTotal" readonly step="0.01">
@@ -819,7 +819,7 @@ function renderSale(type = 'sale') {
                             <label>Remaining</label>
                             <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
                         </div>
-                        <button class="btn btn-success" onclick="saveSale()">Save Sale</button>
+                        <button class="btn btn-success" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i>Save Sale</button>
                         <button class="btn btn-info" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                     <div class="col-lg-8">
@@ -830,7 +830,7 @@ function renderSale(type = 'sale') {
                             <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
                             <tbody>${state.transactions.filter(tx => tx.type === 'sale').map(tx => {
                                 const items = getTransactionItems(tx);
-                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button></td></tr>`;
+                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
                             }).join('') || '<tr><td colspan="7">No sales yet</td></tr>'}</tbody>
                         </table>
                     </div>
@@ -910,7 +910,7 @@ function renderRestaurantSale() {
                             <label>Remaining</label>
                             <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
                         </div>
-                        <button class="btn btn-success" onclick="saveSale()">Save Order</button>
+                        <button class="btn btn-success" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i>Save Order</button>
                         <button class="btn btn-info" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                 </div>
@@ -959,7 +959,7 @@ function renderSaleCart() {
         container.innerHTML = `
             <table class="table table-sm">
                 <thead><tr><th>Item</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead>
-                <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td><button class="btn btn-sm btn-light" onclick="decreaseSaleCartItem(${index})">-</button> <span class="mx-2">${formatAmount(item.quantity)}</span> <button class="btn btn-sm btn-light" onclick="increaseSaleCartItem(${index})">+</button></td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeSaleItem(${index})">Remove</button></td></tr>`).join('')}</tbody>
+                <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td><button class="btn btn-sm btn-light" onclick="decreaseSaleCartItem(${index})">-</button> <span class="mx-2">${formatAmount(item.quantity)}</span> <button class="btn btn-sm btn-light" onclick="increaseSaleCartItem(${index})">+</button></td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
             </table>
         `;
         return;
@@ -968,7 +968,7 @@ function renderSaleCart() {
     container.innerHTML = `
         <table class="table table-sm">
             <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
-            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeSaleItem(${index})">Remove</button></td></tr>`).join('')}</tbody>
+            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
         </table>
     `;
 }
@@ -985,7 +985,7 @@ function renderAdvanceCart() {
     container.innerHTML = `
         <table class="table table-sm">
             <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
-            <tbody>${advanceCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeAdvanceItem(${index})">Remove</button></td></tr>`).join('')}</tbody>
+            <tbody>${advanceCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-sm btn-danger" onclick="removeAdvanceItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
         </table>
     `;
 }
@@ -1450,7 +1450,7 @@ function renderPendingPayments() {
             <div class="form-group mb-3"><label>Customer:</label><input type="text" class="form-control" id="rpCustomer" readonly></div>
             <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="rpRemaining" readonly step="0.01"></div>
             <div class="form-group mb-3"><label>Amount to Receive:</label><input type="number" class="form-control" id="rpAmount" placeholder="Enter amount" step="0.01" required></div>
-            <button class="btn btn-success" onclick="savePaymentReceipt()">Save & Print</button>
+            <button class="btn btn-success" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
             <button class="btn btn-secondary" onclick="closeReceivePaymentForm()">Cancel</button>
         </div>
         <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
@@ -1503,7 +1503,7 @@ function renderPendingPurchases() {
             <div class="form-group mb-3"><label>Supplier:</label><input type="text" class="form-control" id="ppCompany" readonly></div>
             <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="ppRemaining" readonly step="0.01"></div>
             <div class="form-group mb-3"><label>Amount to Pay:</label><input type="number" class="form-control" id="ppAmount" placeholder="Enter amount" step="0.01" required></div>
-            <button class="btn btn-success" onclick="savePurchasePaymentReceipt()">Save & Print</button>
+            <button class="btn btn-success" onclick="savePurchasePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
             <button class="btn btn-secondary" onclick="closePurchasePaymentForm()">Cancel</button>
         </div>
         <div id="receivePurchaseOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closePurchasePaymentForm()"></div>
