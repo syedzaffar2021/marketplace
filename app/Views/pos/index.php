@@ -108,6 +108,14 @@ function getProductImageUrl(path) {
     return `${apiUrl}/products/image/${encodeURIComponent(normalized)}`;
 }
 
+function normalizeWhatsappNumber(mobile) {
+    const digits = String(mobile || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('92')) return digits;
+    if (digits.startsWith('0')) return `92${digits.slice(1)}`;
+    return digits;
+}
+
 function supportsBarcodeMediaFields() {
     return ['store', 'pharmacy', 'restaurant'].includes(posType);
 }
@@ -1432,7 +1440,7 @@ function renderPendingPayments() {
             <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
             <tbody>${pendingSales.map(tx => {
                 const customer = getCustomer(tx.customer_id);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button> <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button> <button class="btn btn-sm btn-info" onclick="printTransaction(${tx.id})">Print</button> <button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})">WhatsApp</button></td></tr>`;
             }).join('')}</tbody>
         </table>
         <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
@@ -1447,6 +1455,25 @@ function renderPendingPayments() {
         </div>
         <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
     `;
+}
+
+function openPendingPaymentWhatsapp(txId) {
+    const tx = state.transactions.find(transaction => transaction.id == txId);
+    if (!tx) return;
+
+    const customer = getCustomer(tx.customer_id);
+    const mobile = normalizeWhatsappNumber(customer?.mobile || '');
+    if (!mobile) {
+        alert('Customer mobile number is missing or invalid.');
+        return;
+    }
+
+    const customerName = customer?.name || 'Customer';
+    const remaining = formatAmount(tx.remaining);
+    const total = formatAmount(tx.total);
+    const message = `Assalam o Alaikum ${customerName}, this is a reminder from ${posType === 'restaurant' ? 'our restaurant' : 'our POS'}. Your pending amount is Rs ${remaining} against invoice total Rs ${total}. Please clear the balance at your earliest convenience.`;
+    const whatsappUrl = `https://web.whatsapp.com/send?phone=${encodeURIComponent(mobile)}&text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, '_blank', 'noopener');
 }
 
 function renderPendingPurchases() {
