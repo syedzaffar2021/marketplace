@@ -129,6 +129,11 @@ $routes->group('auth-groups', ['filter' => 'accessguard:admin.settings'], static
     $routes->post('save', 'GroupPermissions::save');        // save overrides for a group
 });
 
+$routes->group('activity-log', ['filter' => 'accessguard:activity-log.view'], static function ($routes) {
+    $routes->get('/', 'ActivityLog::index', ['as' => 'activity-log.index']);
+    $routes->get('data', 'ActivityLog::data', ['as' => 'activity-log.data']);
+});
+
 $routes->group('profile', ['filter' => 'session'], static function ($routes) {
     $routes->get('/', 'ProfileController::index', ['as' => 'profile']);
     $routes->post('update', 'ProfileController::updateProfile');

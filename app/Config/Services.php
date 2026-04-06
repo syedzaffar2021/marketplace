@@ -4,6 +4,7 @@ namespace Config;
 
 use App\Models\MenuModel;
 use App\Models\MenuCategoryModel;
+use App\Services\ActivityLogService;
 use App\Services\MenuService;
 use App\Services\SettingsService;
 use App\Services\ApplicationService;
@@ -99,6 +100,15 @@ class Services extends BaseService
         }
 
         return new \App\Services\AssetService();
+    }
+
+    public static function activityLogService(bool $getShared = true): ActivityLogService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('activityLogService');
+        }
+
+        return new ActivityLogService();
     }
     /*
      * public static function example($getShared = true)

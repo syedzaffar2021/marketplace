@@ -11,11 +11,13 @@ class UserService
 {
     protected UserModel $users;
     protected BaseConnection $db;
+    protected ActivityLogService $activityLogs;
 
     public function __construct(?UserModel $users = null)
     {
         $this->users = $users ?? new UserModel();
         $this->db    = $this->users->db;
+        $this->activityLogs = service('activityLogService') ?? new ActivityLogService();
     }
 
     /** Read groups from \Config\AuthGroups.php (source of truth). */
@@ -125,6 +127,11 @@ class UserService
             $user->syncGroups($data['groups']);
         }
 
+        $this->activityLogs->log(
+            'user_created',
+            sprintf('User "%s" was created', $user->username ?? ('User #' . $id))
+        );
+
         return ['id' => $id];
     }
 
@@ -139,6 +146,8 @@ class UserService
         if (! $user instanceof User) {
             throw new RuntimeException('User not found.');
         }
+
+        $originalUsername = $user->username ?? ('User #' . $user->id);
 
         // SECURITY: filter what can actually be updated
         $data = $this->sanitizeUserUpdate($data, $user);
@@ -179,12 +188,28 @@ class UserService
             $user->syncGroups($data['groups']);
         }
 
+        $this->activityLogs->log(
+            'user_updated',
+            sprintf('User "%s" was updated', $originalUsername)
+        );
+
         return true;
     }
 
     public function deleteUser(int $id): bool
     {
-        return (bool) $this->users->delete($id);
+        $user = $this->users->find($id);
+        $username = $user instanceof User ? ($user->username ?? ('User #' . $id)) : ('User #' . $id);
+        $ok = (bool) $this->users->delete($id);
+
+        if ($ok) {
+            $this->activityLogs->log(
+                'user_deleted',
+                sprintf('User "%s" was deleted', $username)
+            );
+        }
+
+        return $ok;
     }
 
     /**
@@ -193,6 +218,7 @@ class UserService
      */
     public function setUserGroups(int $userId, array $aliases): bool
     {
+        $user = $this->users->find($userId);
         $valid = array_column($this->getConfigGroups(), 'alias');
         $aliases = array_values(array_unique(array_intersect($aliases, $valid)));
 
@@ -209,7 +235,20 @@ class UserService
         }
 
         $this->db->transComplete();
-        return $this->db->transStatus();
+        $ok = $this->db->transStatus();
+
+        if ($ok) {
+            $this->activityLogs->log(
+                'user_groups_updated',
+                sprintf(
+                    'User "%s" groups were updated to [%s]',
+                    $user instanceof User ? ($user->username ?? ('User #' . $userId)) : ('User #' . $userId),
+                    implode(', ', $aliases)
+                )
+            );
+        }
+
+        return $ok;
     }
 
     public function setGroups(int $userId, array $groups): bool
@@ -247,6 +286,15 @@ class UserService
         foreach ($groups as $alias) {
             $user->addGroup($alias);
         }
+
+        $this->activityLogs->log(
+            'user_groups_updated',
+            sprintf(
+                'User "%s" groups were updated to [%s]',
+                $user->username ?? ('User #' . $userId),
+                implode(', ', $groups)
+            )
+        );
 
         return true;
     }

@@ -3,17 +3,20 @@
 namespace App\Controllers;
 
 use App\Services\PermissionService;
+use App\Services\ActivityLogService;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\AuthGroups;
 
 class GroupPermissions extends BaseController
 {
     protected PermissionService $permService;
+    protected ActivityLogService $activityLogs;
     protected AuthGroups $authConfig;
 
     public function __construct()
     {
         $this->permService = service('permissionService') ?? new PermissionService();
+        $this->activityLogs = service('activityLogService') ?? new ActivityLogService();
         $this->authConfig  = config(AuthGroups::class);
     }
 
@@ -75,6 +78,12 @@ class GroupPermissions extends BaseController
 
         try {
             $ok = $this->permService->setGroupPermissions($groupAlias, $permissions);
+            if ($ok) {
+                $this->activityLogs->log(
+                    'role_updated',
+                    sprintf('Role "%s" was updated', $groupAlias)
+                );
+            }
             return $this->response->setJSON([
                 'success' => (bool) $ok,
                 'message' => $ok ? 'Permissions saved.' : 'Nothing changed.',

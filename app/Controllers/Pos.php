@@ -7,6 +7,8 @@ use App\Models\ProductModel;
 use App\Models\CompanyModel;
 use App\Models\CustomerModel;
 use App\Models\PosTransactionModel;
+use App\Services\ActivityLogService;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Pos extends BaseController
@@ -15,6 +17,7 @@ class Pos extends BaseController
     protected $companyModel;
     protected $customerModel;
     protected $transactionModel;
+    protected ActivityLogService $activityLogs;
 
     public function __construct()
     {
@@ -22,6 +25,63 @@ class Pos extends BaseController
         $this->companyModel = new CompanyModel();
         $this->customerModel = new CustomerModel();
         $this->transactionModel = new PosTransactionModel();
+        $this->activityLogs = service('activityLogService') ?? new ActivityLogService();
+    }
+
+    protected function logActivity(string $action, string $description): void
+    {
+        $this->activityLogs->log($action, $description);
+    }
+
+    protected function shouldPaginateApi(): bool
+    {
+        return $this->request->getGet('paginate') === '1';
+    }
+
+    protected function getPaginationParams(): array
+    {
+        $page = max(1, (int) ($this->request->getGet('page') ?? 1));
+        $perPage = max(1, min(100, (int) ($this->request->getGet('perPage') ?? 10)));
+
+        return [$page, $perPage];
+    }
+
+    protected function paginatedResponse(BaseBuilder $builder, string $orderBy = 'id', string $direction = 'DESC'): object
+    {
+        [$page, $perPage] = $this->getPaginationParams();
+        $offset = ($page - 1) * $perPage;
+        $total = (clone $builder)->countAllResults();
+        $rows = $builder
+            ->orderBy($orderBy, $direction)
+            ->get($perPage, $offset)
+            ->getResultArray();
+
+        return $this->response->setJSON([
+            'data' => $rows,
+            'pagination' => [
+                'page' => $page,
+                'perPage' => $perPage,
+                'total' => $total,
+                'totalPages' => (int) ceil($total / $perPage),
+            ],
+        ]);
+    }
+
+    protected function describeTransactionParty(?int $customerId, ?int $companyId): string
+    {
+        if (! empty($customerId)) {
+            $customer = $this->customerModel->find($customerId);
+
+            return sprintf(' for customer "%s"', (string) ($customer['name'] ?? ('Customer #' . $customerId)));
+        }
+
+        if (! empty($companyId)) {
+            $company = $this->companyModel->find($companyId);
+
+            return sprintf(' for supplier "%s"', (string) ($company['name'] ?? ('Supplier #' . $companyId)));
+        }
+
+        return '';
     }
 
     public function index()
@@ -178,19 +238,27 @@ class Pos extends BaseController
 
             if (!empty($post['id'])) {
                 $this->productModel->update($post['id'], $data);
+                $this->logActivity('product_updated', sprintf('Product "%s" was updated', (string) ($data['name'] ?? ('Product #' . $post['id']))));
             } else {
                 $this->productModel->insert($data);
+                $this->logActivity('product_created', sprintf('Product "%s" was created', (string) ($data['name'] ?? 'Unknown')));
             }
 
             return $this->response->setJSON(['success' => true]);
         }
 
-        return $this->response->setJSON($this->productModel->findAll());
+        if ($this->shouldPaginateApi()) {
+            return $this->paginatedResponse($this->productModel->builder(), 'id');
+        }
+
+        return $this->response->setJSON($this->productModel->orderBy('id', 'DESC')->findAll());
     }
 
     public function productDelete($id)
     {
+        $product = $this->productModel->find($id);
         $this->productModel->delete($id);
+        $this->logActivity('product_deleted', sprintf('Product "%s" was deleted', (string) ($product['name'] ?? ('Product #' . $id))));
         return $this->response->setJSON(['success' => true]);
     }
 
@@ -229,18 +297,26 @@ class Pos extends BaseController
             ];
             if (!empty($post['id'])) {
                 $this->companyModel->update($post['id'], $data);
+                $this->logActivity('supplier_updated', sprintf('Supplier "%s" was updated', (string) ($data['name'] ?? ('Supplier #' . $post['id']))));
                 return $this->response->setJSON(['success' => true]);
             } else {
                 $id = $this->companyModel->insert($data);
+                $this->logActivity('supplier_created', sprintf('Supplier "%s" was created', (string) ($data['name'] ?? 'Unknown')));
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
-        return $this->response->setJSON($this->companyModel->findAll());
+        if ($this->shouldPaginateApi()) {
+            return $this->paginatedResponse($this->companyModel->builder(), 'id');
+        }
+
+        return $this->response->setJSON($this->companyModel->orderBy('id', 'DESC')->findAll());
     }
 
     public function companyDelete($id)
     {
+        $company = $this->companyModel->find($id);
         $this->companyModel->delete($id);
+        $this->logActivity('supplier_deleted', sprintf('Supplier "%s" was deleted', (string) ($company['name'] ?? ('Supplier #' . $id))));
         return $this->response->setJSON(['success' => true]);
     }
 
@@ -261,18 +337,26 @@ class Pos extends BaseController
             ];
             if (!empty($post['id'])) {
                 $this->customerModel->update($post['id'], $data);
+                $this->logActivity('customer_updated', sprintf('Customer "%s" was updated', (string) ($data['name'] ?? ('Customer #' . $post['id']))));
                 return $this->response->setJSON(['success' => true]);
             } else {
                 $id = $this->customerModel->insert($data);
+                $this->logActivity('customer_created', sprintf('Customer "%s" was created', (string) ($data['name'] ?? 'Unknown')));
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
-        return $this->response->setJSON($this->customerModel->findAll());
+        if ($this->shouldPaginateApi()) {
+            return $this->paginatedResponse($this->customerModel->builder(), 'id');
+        }
+
+        return $this->response->setJSON($this->customerModel->orderBy('id', 'DESC')->findAll());
     }
 
     public function customerDelete($id)
     {
+        $customer = $this->customerModel->find($id);
         $this->customerModel->delete($id);
+        $this->logActivity('customer_deleted', sprintf('Customer "%s" was deleted', (string) ($customer['name'] ?? ('Customer #' . $id))));
         return $this->response->setJSON(['success' => true]);
     }
 
@@ -322,6 +406,11 @@ class Pos extends BaseController
 
                     $this->transactionModel->insert($data);
                     $this->customerModel->updateBalance($customerId, $transaction['total'] ?? 0, $paymentAmount);
+                    $customer = $this->customerModel->find($customerId);
+                    $this->logActivity(
+                        'payment_received',
+                        sprintf('Payment received for customer "%s"', (string) ($customer['name'] ?? ('Customer #' . $customerId)))
+                    );
 
                     return $this->response->setJSON(['success' => true]);
                 }
@@ -358,6 +447,11 @@ class Pos extends BaseController
                     ];
 
                     $this->transactionModel->insert($data);
+                    $company = $this->companyModel->find($transaction['company_id']);
+                    $this->logActivity(
+                        'advance_payment',
+                        sprintf('Advance payment was recorded for supplier "%s"', (string) ($company['name'] ?? ('Supplier #' . $transaction['company_id'])))
+                    );
 
                     return $this->response->setJSON(['success' => true]);
                 }
@@ -393,6 +487,10 @@ class Pos extends BaseController
                     ]);
                     $customerId = $this->customerModel->getInsertID();
                     $customerWasCreated = true;
+                    $this->logActivity(
+                        'customer_created',
+                        sprintf('Customer "%s" was created during sale', (string) $post['customer_name'])
+                    );
                 }
             }
 
@@ -414,6 +512,25 @@ class Pos extends BaseController
             ];
 
             $this->transactionModel->insert($data);
+            $transactionType = (string) $type;
+            $action = match ($transactionType) {
+                'sale' => 'sale_created',
+                'purchase' => 'purchase_created',
+                'advance_purchase' => 'advance_purchase_created',
+                default => 'transaction_created',
+            };
+            $this->logActivity(
+                $action,
+                sprintf(
+                    '%s was recorded with total %.2f%s',
+                    ucwords(str_replace('_', ' ', $transactionType)),
+                    $total,
+                    $this->describeTransactionParty(
+                        ! empty($customerId) ? (int) $customerId : null,
+                        ! empty($post['company_id']) ? (int) $post['company_id'] : null
+                    )
+                )
+            );
 
             foreach ($items as $item) {
                 if ($type === 'sale' && !empty($item['product_id'])) {
@@ -434,12 +551,37 @@ class Pos extends BaseController
             return $this->response->setJSON(['success' => true]);
         }
 
-        return $this->response->setJSON($this->transactionModel->findAll());
+        if ($this->shouldPaginateApi()) {
+            $builder = $this->transactionModel->builder();
+            $type = trim((string) $this->request->getGet('type'));
+            $remainingOnly = $this->request->getGet('remaining_only') === '1';
+
+            if ($type !== '') {
+                $builder->where('type', $type);
+            }
+
+            if ($remainingOnly) {
+                $builder->where('remaining >', 0);
+            }
+
+            return $this->paginatedResponse($builder, 'date');
+        }
+
+        return $this->response->setJSON($this->transactionModel->orderBy('date', 'DESC')->findAll());
     }
 
     public function transactionDelete($id)
     {
+        $transaction = $this->transactionModel->find($id);
         $this->transactionModel->delete($id);
+        $this->logActivity(
+            'transaction_deleted',
+            sprintf(
+                '%s transaction #%d was deleted',
+                ucwords(str_replace('_', ' ', (string) ($transaction['type'] ?? 'Unknown'))),
+                (int) $id
+            )
+        );
         return $this->response->setJSON(['success' => true]);
     }
 
@@ -478,6 +620,7 @@ class Pos extends BaseController
     public function report($period = 'week')
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->logActivity('report_viewed', sprintf('Report "%s" was viewed', (string) $period));
             return view('pos/index', [
                 'initialPanel' => 'report',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),

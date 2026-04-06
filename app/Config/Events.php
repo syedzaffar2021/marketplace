@@ -5,6 +5,7 @@ namespace Config;
 use CodeIgniter\Events\Events;
 use CodeIgniter\Exceptions\FrameworkException;
 use CodeIgniter\HotReloader\HotReloader;
+use CodeIgniter\Shield\Entities\User;
 
 /*
  * --------------------------------------------------------------------
@@ -75,5 +76,37 @@ Events::on('pre_system', static function (): void {
                 (new HotReloader())->run();
             });
         }
+    }
+});
+
+Events::on('login', static function ($user): void {
+    if (! $user instanceof User) {
+        return;
+    }
+
+    try {
+        service('activityLogService')->log(
+            'user_login',
+            sprintf('%s logged in', $user->username ?? ('User #' . $user->id)),
+            (int) $user->id
+        );
+    } catch (\Throwable $e) {
+        log_message('debug', 'Activity log login hook failed: ' . $e->getMessage());
+    }
+});
+
+Events::on('logout', static function ($user): void {
+    if (! $user instanceof User) {
+        return;
+    }
+
+    try {
+        service('activityLogService')->log(
+            'user_logout',
+            sprintf('%s logged out', $user->username ?? ('User #' . $user->id)),
+            (int) $user->id
+        );
+    } catch (\Throwable $e) {
+        log_message('debug', 'Activity log logout hook failed: ' . $e->getMessage());
     }
 });

@@ -17,50 +17,69 @@ class UserSeeder extends Seeder
         $password = 'Password@123'; // Min 8 chars required
         $username = 'developer';
 
-        // Clean up any existing developer user
         $userId = null;
-        $existing = $db->table('users')
+        $existingUser = $db->table('users')
             ->where('username', $username)
             ->get()
             ->getRow();
+        $existingIdentity = $db->table('auth_identities')
+            ->where('type', 'email_password')
+            ->where('secret', $email)
+            ->get()
+            ->getRow();
 
-        if ($existing) {
-            $userId = $existing->id;
-            // Delete all identities for this user
-            $db->table('auth_identities')->where('user_id', $userId)->delete();
-            echo "⏭️  Found existing developer user (ID: $userId), cleaned up identities\n";
+        if ($existingUser) {
+            $userId = (int) $existingUser->id;
+            echo "⏭️  Found existing developer user (ID: $userId)\n";
+        } elseif ($existingIdentity) {
+            $userId = (int) $existingIdentity->user_id;
+            $db->table('users')
+                ->where('id', $userId)
+                ->update([
+                    'username'   => $username,
+                    'active'     => 1,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            echo "⏭️  Reusing existing email identity user (ID: $userId)\n";
         } else {
-            // Create the user
             $user = new User([
                 'username' => $username,
-                'active'   => 1, // IMPORTANT: User must be active
+                'active'   => 1,
             ]);
 
             if (! $users->insert($user)) {
                 throw new \RuntimeException('Failed to create user: ' . json_encode($users->errors()));
             }
-            
-            $userId = $users->getInsertID();
+
+            $userId = (int) $users->getInsertID();
             echo "✅ Created new developer user (ID: $userId)\n";
         }
 
-        // Hash the password using Shield's hasher
         $hasher = service('passwords');
         $hashedPassword = $hasher->hash($password);
-        
-        // Add the email identity. For Shield >= 4.0, identity 'secret' is the email, 'secret2' is the hashed password.
-        $db->table('auth_identities')->insert([
-            'user_id'    => $userId,
-            'type'       => 'email_password',
-            'secret'     => $email,
-            'secret2'    => $hashedPassword,
-            'created_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s'),
-        ]);
-        
-        echo "✅ Added email identity for developer@mail.io\n";
+        $timestamp = date('Y-m-d H:i:s');
 
-        // Activate the user if not already active
+        if ($existingIdentity) {
+            $db->table('auth_identities')
+                ->where('id', $existingIdentity->id)
+                ->update([
+                    'user_id'    => $userId,
+                    'secret2'    => $hashedPassword,
+                    'updated_at' => $timestamp,
+                ]);
+            echo "✅ Updated email identity for developer@mail.io\n";
+        } else {
+            $db->table('auth_identities')->insert([
+                'user_id'    => $userId,
+                'type'       => 'email_password',
+                'secret'     => $email,
+                'secret2'    => $hashedPassword,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ]);
+            echo "✅ Added email identity for developer@mail.io\n";
+        }
+
         $user = $users->findById($userId);
         if ($user && ! $user->active) {
             $user->active = 1;
@@ -68,7 +87,6 @@ class UserSeeder extends Seeder
             echo "✅ Activated developer user\n";
         }
 
-        // Ensure they're in superadmin group
         if ($user) {
             $groups = $user->getGroups();
             if (! in_array('superadmin', $groups)) {

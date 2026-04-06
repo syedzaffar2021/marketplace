@@ -71,6 +71,16 @@ let saleCart = [];
 let advanceCart = [];
 let currentReportData = null;
 let currentReportPeriod = 'week';
+let currentPanel = initialPanel || 'dashboard';
+const defaultPageSize = 10;
+const pageSizeMap = {
+    dashboard_low_stock: 5,
+    dashboard_top_sales: 5,
+    dashboard_top_purchases: 5,
+    report_sales: 7,
+    report_purchases: 7
+};
+const paginationState = {};
 
 function parseAmount(value) {
     const parsed = parseFloat(value);
@@ -79,6 +89,54 @@ function parseAmount(value) {
 
 function formatAmount(value) {
     return parseAmount(value).toFixed(2);
+}
+
+function getPageSize(key) {
+    return pageSizeMap[key] || defaultPageSize;
+}
+
+function getPaginatedRows(items, key) {
+    const rows = Array.isArray(items) ? items : [];
+    const perPage = getPageSize(key);
+    const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+    const currentPage = Math.min(Math.max(parseInt(paginationState[key] || 1, 10), 1), totalPages);
+    const start = (currentPage - 1) * perPage;
+
+    paginationState[key] = currentPage;
+
+    return {
+        rows: rows.slice(start, start + perPage),
+        currentPage,
+        perPage,
+        totalItems: rows.length,
+        totalPages,
+        startItem: rows.length ? start + 1 : 0,
+        endItem: Math.min(start + perPage, rows.length),
+    };
+}
+
+function renderTablePagination(key, totalItems, label = 'records') {
+    const { currentPage, totalPages, startItem, endItem } = getPaginatedRows(new Array(totalItems).fill(null), key);
+
+    if (totalItems <= getPageSize(key)) {
+        return '';
+    }
+
+    return `
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 px-2 py-3 border-top">
+            <div class="small text-muted">Showing ${startItem}-${endItem} of ${totalItems} ${label}</div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Pagination">
+                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>
+                <button type="button" class="btn btn-outline-primary disabled">Page ${currentPage} / ${totalPages}</button>
+                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+        </div>
+    `;
+}
+
+function setTablePage(key, page) {
+    paginationState[key] = Math.max(1, parseInt(page, 10) || 1);
+    renderCurrentPanel();
 }
 
 function getProduct(productId) {
@@ -385,6 +443,9 @@ function renderDashboard() {
     const lowStockProducts = getLowStockProducts();
     const topSellingProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'sale'));
     const topPurchasedProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'purchase' || tx.type === 'advance_purchase'));
+    const lowStockPage = getPaginatedRows(lowStockProducts, 'dashboard_low_stock');
+    const topSellingPage = getPaginatedRows(topSellingProducts, 'dashboard_top_sales');
+    const topPurchasedPage = getPaginatedRows(topPurchasedProducts, 'dashboard_top_purchases');
 
     document.getElementById('posContent').innerHTML = `
         <div class="row mb-3">
@@ -397,22 +458,25 @@ function renderDashboard() {
                 <h5>Low Stock Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Stock</th><th>Unit</th></tr></thead>
-                    <tbody>${lowStockProducts.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
+                    <tbody>${lowStockPage.rows.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('dashboard_low_stock', lowStockProducts.length, 'products')}
             </div>
             <div class="col-md-4">
                 <h5>Top Selling Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
-                    <tbody>${topSellingProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
+                    <tbody>${topSellingPage.rows.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('dashboard_top_sales', topSellingProducts.length, 'products')}
             </div>
             <div class="col-md-4">
                 <h5>Top Purchases</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
-                    <tbody>${topPurchasedProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
+                    <tbody>${topPurchasedPage.rows.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('dashboard_top_purchases', topPurchasedProducts.length, 'products')}
             </div>
         </div>
     `;
@@ -420,6 +484,7 @@ function renderDashboard() {
 
 function renderProducts() {
     const showBarcodeImage = supportsBarcodeMediaFields();
+    const productsPage = getPaginatedRows(state.products, 'products');
     document.getElementById('posContent').innerHTML = `
         <div class="row mb-3">
             <div class="col-md-3">
@@ -451,8 +516,9 @@ function renderProducts() {
                 <h5>Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th>${showBarcodeImage ? '<th>Barcode</th>' : ''}<th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
-                    <tbody>${state.products.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${productsPage.rows.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('products', state.products.length, 'products')}
             </div>
         </div>
     `;
@@ -554,6 +620,7 @@ async function deleteProduct(id) {
 }
 
 function renderCompanies() {
+    const companiesPage = getPaginatedRows(state.companies, 'companies');
     document.getElementById('posContent').innerHTML = `
         <div class="row">
             <div class="col-md-4">
@@ -570,8 +637,9 @@ function renderCompanies() {
                 <h5>Supplier List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Address</th><th>Action</th></tr></thead>
-                    <tbody>${state.companies.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${companiesPage.rows.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="5">No suppliers found</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('companies', state.companies.length, 'suppliers')}
             </div>
         </div>
     `;
@@ -613,6 +681,7 @@ async function deleteCompany(id) {
 }
 
 function renderCustomers() {
+    const customersPage = getPaginatedRows(state.customers, 'customers');
     document.getElementById('posContent').innerHTML = `
         <div class="row">
             <div class="col-md-4">
@@ -628,8 +697,9 @@ function renderCustomers() {
                 <h5>Customer List</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
-                    <tbody>${state.customers.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('')}</tbody>
+                    <tbody>${customersPage.rows.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
+                ${renderTablePagination('customers', state.customers.length, 'customers')}
             </div>
         </div>
     `;
@@ -670,6 +740,8 @@ async function deleteCustomer(id) {
 
 function renderSale(type = 'sale') {
     if (type === 'purchase') {
+        const advancePurchases = state.transactions.filter(tx => tx.type === 'advance_purchase');
+        const advancePurchasesPage = getPaginatedRows(advancePurchases, 'purchase_pending');
         document.getElementById('posContent').innerHTML = `
             <div class="card">
                 <div class="card-body">
@@ -737,11 +809,12 @@ function renderSale(type = 'sale') {
                             <h6>Pending Advance Purchases</h6>
                             <table class="table table-sm">
                                 <thead><tr><th>Date</th><th>Company</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-                                <tbody>${state.transactions.filter(tx => tx.type === 'advance_purchase').map(tx => {
+                                <tbody>${advancePurchasesPage.rows.map(tx => {
                                     const items = getTransactionItems(tx);
                                     return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
                                 }).join('') || '<tr><td colspan="7">No pending advance purchases</td></tr>'}</tbody>
                             </table>
+                            ${renderTablePagination('purchase_pending', advancePurchases.length, 'records')}
                         </div>
                     </div>
                 </div>
@@ -758,6 +831,9 @@ function renderSale(type = 'sale') {
         renderRestaurantSale();
         return;
     }
+
+    const recentSales = state.transactions.filter(tx => tx.type === 'sale');
+    const recentSalesPage = getPaginatedRows(recentSales, 'sale_recent');
 
     document.getElementById('posContent').innerHTML = `
         <div class="card">
@@ -828,11 +904,12 @@ function renderSale(type = 'sale') {
                         <h6>Recent Sales</h6>
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-                            <tbody>${state.transactions.filter(tx => tx.type === 'sale').map(tx => {
+                            <tbody>${recentSalesPage.rows.map(tx => {
                                 const items = getTransactionItems(tx);
                                 return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
                             }).join('') || '<tr><td colspan="7">No sales yet</td></tr>'}</tbody>
                         </table>
+                        ${renderTablePagination('sale_recent', recentSales.length, 'sales')}
                     </div>
                 </div>
             </div>
@@ -1408,14 +1485,16 @@ function printTransaction(id) {
 }
 
 function renderTransactions() {
+    const transactionsPage = getPaginatedRows(state.transactions, 'transactions');
     document.getElementById('posContent').innerHTML = `
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
-            <tbody>${state.transactions.map(tx => {
+            <tbody>${transactionsPage.rows.map(tx => {
                 const items = getTransactionItems(tx);
                 return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'transactions')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
-            }).join('')}</tbody>
+            }).join('') || '<tr><td colspan="8">No transactions found</td></tr>'}</tbody>
         </table>
+        ${renderTablePagination('transactions', state.transactions.length, 'transactions')}
     `;
 }
 
@@ -1434,15 +1513,17 @@ async function deleteTransaction(id, panel = 'transactions') {
 
 function renderPendingPayments() {
     const pendingSales = state.transactions.filter(tx => tx.type === 'sale' && parseAmount(tx.remaining) > 0);
+    const pendingSalesPage = getPaginatedRows(pendingSales, 'pending_payments');
     document.getElementById('posContent').innerHTML = `
         <h5>Pending Payments</h5>
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-            <tbody>${pendingSales.map(tx => {
+            <tbody>${pendingSalesPage.rows.map(tx => {
                 const customer = getCustomer(tx.customer_id);
                 return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})"><i class="fa-solid fa-receipt"></i>Receive</button> <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
-            }).join('')}</tbody>
+            }).join('') || '<tr><td colspan="8">No pending payments found</td></tr>'}</tbody>
         </table>
+        ${renderTablePagination('pending_payments', pendingSales.length, 'records')}
         <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
             <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closeReceivePaymentForm()">&times;</div>
             <h4>Receive Payment</h4>
@@ -1479,11 +1560,13 @@ function openPendingPaymentWhatsapp(txId) {
 function renderPendingPurchases() {
     const pendingPurchases = state.transactions.filter(tx => tx.type === 'advance_purchase');
     const paymentReceipts = state.transactions.filter(tx => tx.type === 'advance_payment');
+    const pendingPurchasesPage = getPaginatedRows(pendingPurchases, 'pending_purchases');
+    const paymentReceiptsPage = getPaginatedRows(paymentReceipts, 'purchase_receipts');
     document.getElementById('posContent').innerHTML = `
         <h5>Pending Purchases</h5>
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-            <tbody>${pendingPurchases.map(tx => {
+            <tbody>${pendingPurchasesPage.rows.map(tx => {
                 const company = getCompany(tx.company_id);
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
@@ -1491,11 +1574,13 @@ function renderPendingPurchases() {
                 return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${company?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>
+        ${renderTablePagination('pending_purchases', pendingPurchases.length, 'records')}
         <h5 class="mt-4">Purchase Payment Receipts</h5>
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
-            <tbody>${paymentReceipts.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
+            <tbody>${paymentReceiptsPage.rows.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
+        ${renderTablePagination('purchase_receipts', paymentReceipts.length, 'receipts')}
         <div id="receivePurchaseModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
             <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closePurchasePaymentForm()">&times;</div>
             <h4>Receive Purchase Payment</h4>
@@ -1713,6 +1798,12 @@ function renderReports() {
         </div>
         <div id="reportArea" class="mt-3"></div>
     `;
+
+    if (currentReportData) {
+        renderReportArea();
+        return;
+    }
+
     loadReport('week');
 }
 
@@ -1732,6 +1823,23 @@ async function loadReport(period) {
         salesRows,
         purchaseRows
     };
+
+    renderReportArea();
+}
+
+function renderReportArea() {
+    if (!currentReportData) {
+        return;
+    }
+
+    const data = currentReportData;
+    const salesPage = getPaginatedRows(data.salesRows || [], 'report_sales');
+    const purchasePage = getPaginatedRows(data.purchaseRows || [], 'report_purchases');
+    const totalSales = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
+    const totalSalesPaid = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+    const totalPurchases = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
+    const totalPurchasesPaid = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+    const totalPayments = (data.payments || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
 
     document.getElementById('reportArea').innerHTML = `
         <div class="row mb-3">
@@ -1753,8 +1861,9 @@ async function loadReport(period) {
                         <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)}</p>
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Transactions</th><th>Customers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
-                            <tbody>${salesRows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
+                            <tbody>${salesPage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
                         </table>
+                        ${renderTablePagination('report_sales', (data.salesRows || []).length, 'rows')}
                     </div>
                 </div>
             </div>
@@ -1771,8 +1880,9 @@ async function loadReport(period) {
                         <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)}</p>
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Transactions</th><th>Suppliers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
-                            <tbody>${purchaseRows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>
+                            <tbody>${purchasePage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>
                         </table>
+                        ${renderTablePagination('report_purchases', (data.purchaseRows || []).length, 'rows')}
                     </div>
                 </div>
             </div>
@@ -1787,41 +1897,32 @@ async function loadData() {
 async function init() {
     await loadData();
 
-    const bind = (id, fn) => {
+    const bind = (id, panel) => {
         const element = document.getElementById(id);
         if (!element) return;
         element.onclick = () => {
             document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
             element.classList.add('active');
-            fn();
+            currentPanel = panel;
+            renderCurrentPanel();
         };
     };
 
-    bind('navDashboard', renderDashboard);
-    bind('navProducts', renderProducts);
-    bind('navCompanies', renderCompanies);
-    bind('navCustomers', renderCustomers);
-    bind('navSale', () => renderSale('sale'));
-    bind('navPurchase', () => renderSale('purchase'));
-    bind('navTransactions', renderTransactions);
-    bind('navPendingPayments', renderPendingPayments);
-    bind('navPendingPurchases', renderPendingPurchases);
-    bind('navReport', renderReports);
+    bind('navDashboard', 'dashboard');
+    bind('navProducts', 'products');
+    bind('navCompanies', 'companies');
+    bind('navCustomers', 'customers');
+    bind('navSale', 'sale');
+    bind('navPurchase', 'purchase');
+    bind('navTransactions', 'transactions');
+    bind('navPendingPayments', 'pending-payments');
+    bind('navPendingPurchases', 'pending-purchases');
+    bind('navReport', 'report');
 
-    const panel = initialPanel || 'dashboard';
-    switch (panel) {
-        case 'products': renderProducts(); break;
-        case 'companies': renderCompanies(); break;
-        case 'customers': renderCustomers(); break;
-        case 'sale': renderSale('sale'); break;
-        case 'purchase': renderSale('purchase'); break;
-        case 'transactions': renderTransactions(); break;
-        case 'pending-payments': renderPendingPayments(); break;
-        case 'pending-purchases': renderPendingPurchases(); break;
-        case 'report': renderReports(); break;
-        default: renderDashboard();
-    }
+    renderCurrentPanel();
+}
 
+function renderCurrentPanel() {
     const activeMap = {
         dashboard: 'navDashboard',
         products: 'navProducts',
@@ -1834,7 +1935,21 @@ async function init() {
         'pending-purchases': 'navPendingPurchases',
         report: 'navReport',
     };
-    const activeId = activeMap[panel] || 'navDashboard';
+
+    switch (currentPanel) {
+        case 'products': renderProducts(); break;
+        case 'companies': renderCompanies(); break;
+        case 'customers': renderCustomers(); break;
+        case 'sale': renderSale('sale'); break;
+        case 'purchase': renderSale('purchase'); break;
+        case 'transactions': renderTransactions(); break;
+        case 'pending-payments': renderPendingPayments(); break;
+        case 'pending-purchases': renderPendingPurchases(); break;
+        case 'report': renderReports(); break;
+        default: renderDashboard();
+    }
+
+    const activeId = activeMap[currentPanel] || 'navDashboard';
     document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
     document.getElementById(activeId)?.classList.add('active');
 }

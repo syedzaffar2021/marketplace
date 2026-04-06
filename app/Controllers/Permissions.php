@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Controllers\BaseController;
+use App\Services\ActivityLogService;
 use CodeIgniter\Shield\Models\UserModel;
 use CodeIgniter\Shield\Entities\User;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -10,11 +11,13 @@ use CodeIgniter\HTTP\ResponseInterface;
 class Permissions extends BaseController
 {
     protected UserModel $userModel;
+    protected ActivityLogService $activityLogs;
 
     public function __construct()
     {
         helper(['auth', 'permissions']);
         $this->userModel = model(UserModel::class);
+        $this->activityLogs = service('activityLogService') ?? new ActivityLogService();
     }
 
     public function index(): string
@@ -87,10 +90,22 @@ class Permissions extends BaseController
 
         if ($active === '1') {
             $user->addPermission($permKey);
-            $ok = $user->can($permKey);
+            $ok = in_array($permKey, $user->getPermissions() ?? [], true);
         } else {
             $user->removePermission($permKey);
-            $ok = ! $user->can($permKey);
+            $ok = ! in_array($permKey, $user->getPermissions() ?? [], true);
+        }
+
+        if ($ok) {
+            $this->activityLogs->log(
+                $active === '1' ? 'user_permission_granted' : 'user_permission_revoked',
+                sprintf(
+                    'Permission "%s" was %s for user "%s"',
+                    $permKey,
+                    $active === '1' ? 'granted' : 'revoked',
+                    $user->username ?? ('User #' . $userId)
+                )
+            );
         }
 
         return $this->response->setJSON([

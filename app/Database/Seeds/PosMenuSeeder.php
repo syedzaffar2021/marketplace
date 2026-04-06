@@ -87,6 +87,7 @@ class PosMenuSeeder extends Seeder
             ['title' => 'Pending Payments', 'route' => 'pos/pending-payments', 'icon' => 'fas fa-clock', 'permission' => null, 'position' => 8],
             ['title' => 'Pending Purchases', 'route' => 'pos/pending-purchases', 'icon' => 'fas fa-file-invoice-dollar', 'permission' => null, 'position' => 9],
             ['title' => 'Reports', 'route' => 'pos/report/today', 'icon' => 'fas fa-chart-line', 'permission' => null, 'position' => 10],
+            ['title' => 'Activity Log', 'route' => 'activity-log', 'icon' => 'fas fa-history', 'permission' => 'activity-log.view', 'position' => 11],
         ];
 
         foreach ($children as $child) {
