@@ -373,9 +373,9 @@ class Pos extends BaseController
                     $newRemaining = (float)$transaction['total'] - $totalPaidNow;
 
                     // Update the original transaction's paid and remaining amounts                    
-                    // $this->transactionModel->update($post['transaction_id'], [
-                    //     'remaining' => $newRemaining,
-                    // ]);
+                    $this->transactionModel->update($post['transaction_id'], [
+                        'remaining' => $newRemaining,
+                    ]);
 
                     $data = [
                         'type' => $type,
