@@ -1795,6 +1795,7 @@ function renderReports() {
             <button class="btn btn-sm btn-secondary" onclick="loadReport('today')">Today</button>
             <button class="btn btn-sm btn-secondary" onclick="loadReport('week')">Week</button>
             <button class="btn btn-sm btn-secondary" onclick="loadReport('month')">Month</button>
+            <button class="btn btn-sm btn-secondary" onclick="loadReport('year')">Year</button>
         </div>
         <div id="reportArea" class="mt-3"></div>
     `;
