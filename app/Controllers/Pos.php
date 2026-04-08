@@ -214,15 +214,6 @@ class Pos extends BaseController
             $post = $this->getJsonOrPost();
             $currentProduct = ! empty($post['id']) ? $this->productModel->find($post['id']) : null;
 
-            // debug data on development
-            // return $this->response->setJSON([
-            //     'method' => $this->request->getMethod(),
-            //     'rawBody' => $this->request->getBody(),
-            //     'post' => $this->request->getPost(),
-            //     'json' => $this->request->getJSON(true),
-            //     'data' => $post,
-            // ]);
-
             $imagePath = $this->uploadProductImage($currentProduct);
 
             $data = [
