@@ -25,7 +25,7 @@ class PosTransactionModel extends Model
         } elseif ($period === 'year') {
             $builder->where('date >=', date('Y-01-01 00:00:00'));
         }
-
+        
         return $builder;
     }
 
@@ -39,5 +39,10 @@ class PosTransactionModel extends Model
     {
         $builder = $this->whereIn('type', $types);
         return $this->applyPeriodFilter($builder, $period)->findAll();
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo('App\Models\CustomerModel', 'customer_id', 'id');
     }
 }

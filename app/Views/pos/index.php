@@ -1488,10 +1488,11 @@ function renderTransactions() {
     const transactionsPage = getPaginatedRows(state.transactions, 'transactions');
     document.getElementById('posContent').innerHTML = `
         <table class="table table-sm">
-            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
+            <thead><tr><th>Date</th><th>Customer/Supplier</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
             <tbody>${transactionsPage.rows.map(tx => {
+                const name = tx.type === 'sale' || tx.type === 'payment_received' ? getCustomer(tx.customer_id)?.name || 'N/A' : (getCompany(tx.company_id)?.name || 'N/A');
                 const items = getTransactionItems(tx);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'transactions')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${name}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'transactions')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
             }).join('') || '<tr><td colspan="8">No transactions found</td></tr>'}</tbody>
         </table>
         ${renderTablePagination('transactions', state.transactions.length, 'transactions')}
