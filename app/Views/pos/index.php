@@ -84,6 +84,9 @@ const paginationState = {};
 const searchState = {};
 let _focusedSearchId = null;
 let _focusedSearchCaret = 0;
+let currentEditProductId = null;
+let currentEditCompanyId = null;
+let currentEditCustomerId = null;
 
 function handleTableSearch(event, key) {
     searchState[key] = (event.target.value || '').toLowerCase();
@@ -125,68 +128,45 @@ function getPageSize(key) {
     return pageSizeMap[key] || defaultPageSize;
 }
 
-function getPaginatedRows(items, key) {
-    let rows = Array.isArray(items) ? [...items] : [];
-
-    const qs = searchState[key] || '';
-    if (qs) {
-        const term = qs.toLowerCase();
-        rows = rows.filter(item => {
-            if (!item || typeof item !== 'object') return false;
-            let text = Object.values(item).map(v => typeof v === 'object' ? JSON.stringify(v) : String(v)).join(' ').toLowerCase();
-
-            if (item.customer_id) {
-                const c = getCustomer(item.customer_id);
-                if (c) text += ' ' + (c.name || '').toLowerCase() + ' ' + (c.mobile || '').toLowerCase();
-            }
-            if (item.company_id) {
-                const c = getCompany(item.company_id);
-                if (c) text += ' ' + (c.name || '').toLowerCase() + ' ' + (c.contact || '').toLowerCase();
-            }
-            if (item.items || item.product_id) {
-                text += ' ' + getItemNames(getTransactionItems(item)).toLowerCase();
-            }
-
-            return text.includes(term);
-        });
-    }
-
-    const perPage = getPageSize(key);
-    const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
-    const currentPage = Math.min(Math.max(parseInt(paginationState[key] || 1, 10), 1), totalPages);
-    const start = (currentPage - 1) * perPage;
-
-    paginationState[key] = currentPage;
-
-    return {
-        rows: rows.slice(start, start + perPage),
-        currentPage,
-        perPage,
-        totalItems: rows.length,
-        totalPages,
-        startItem: rows.length ? start + 1 : 0,
-        endItem: Math.min(start + perPage, rows.length),
-    };
-}
-
-function renderTablePagination(key, totalItems, label = 'records') {
-    const { currentPage, totalPages, startItem, endItem } = getPaginatedRows(new Array(totalItems).fill(null), key);
-
-    if (totalItems <= getPageSize(key)) {
-        return '';
-    }
-
+function buildPaginationHtml(key, pagination, rowCount, label = 'records') {
+    if (!pagination || pagination.total <= pagination.perPage) return '';
+    const page = pagination.page;
+    const startItem = pagination.total === 0 ? 0 : ((page - 1) * pagination.perPage) + 1;
+    const endItem = startItem + rowCount - (pagination.total === 0 ? 0 : 1);
+    
     return `
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 px-2 py-3 border-top">
-            <div class="small text-muted">Showing ${startItem}-${endItem} of ${totalItems} ${label}</div>
+            <div class="small text-muted">Showing ${startItem}-${endItem} of ${pagination.total} ${label}</div>
             <div class="btn-group btn-group-sm" role="group" aria-label="Pagination">
-                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>
-                <button type="button" class="btn btn-outline-primary disabled">Page ${currentPage} / ${totalPages}</button>
-                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>
+                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${page - 1})" ${page <= 1 ? 'disabled' : ''}>Prev</button>
+                <button type="button" class="btn btn-outline-primary disabled">Page ${page} / ${pagination.totalPages}</button>
+                <button type="button" class="btn btn-outline-primary" onclick="setTablePage('${key}', ${page + 1})" ${page >= pagination.totalPages ? 'disabled' : ''}>Next</button>
             </div>
         </div>
     `;
 }
+
+async function fetchServerPage(endpoint, key) {
+    const qs = encodeURIComponent(searchState[key] || '');
+    const page = paginationState[key] || 1;
+    const perPage = getPageSize(key);
+    
+    const separator = endpoint.includes('?') ? '&' : '?';
+    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}`;
+    
+    const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    const result = await resp.json();
+    if (result.data && endpoint.includes('/transactions')) {
+        result.data.forEach(tx => {
+            if (!state.transactions.find(t => String(t.id) === String(tx.id))) {
+                state.transactions.push(tx);
+            }
+        });
+    }
+    return result;
+}
+
+
 
 function setTablePage(key, page) {
     paginationState[key] = Math.max(1, parseInt(page, 10) || 1);
@@ -356,6 +336,37 @@ function getLowStockProducts(limit = 5, threshold = 20) {
         .slice(0, limit);
 }
 
+function getClientPaginatedRows(items, key) {
+    let rows = Array.isArray(items) ? [...items] : [];
+    
+    // Minimal search logic if needed
+    const qs = searchState[key] || '';
+    if (qs) {
+        const term = qs.toLowerCase();
+        rows = rows.filter(item => {
+            const text = JSON.stringify(item).toLowerCase();
+            return text.includes(term);
+        });
+    }
+
+    const perPage = getPageSize(key);
+    const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+    const page = Math.min(Math.max(parseInt(paginationState[key] || 1, 10), 1), totalPages);
+    const start = (page - 1) * perPage;
+
+    paginationState[key] = page;
+
+    return {
+        rows: rows.slice(start, start + perPage),
+        pagination: {
+            page,
+            perPage,
+            total: rows.length,
+            totalPages
+        }
+    };
+}
+
 function getReportRowParty(tx, type) {
     if (type === 'sale') {
         return getCustomer(tx.customer_id)?.name || 'N/A';
@@ -472,272 +483,162 @@ function downloadReportSection(type) {
 }
 
 async function fetchAll() {
-    const [products, companies, customers, transactions] = await Promise.all([
+    const [products, companies, customers] = await Promise.all([
         fetch(apiUrl + '/products?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
         fetch(apiUrl + '/companies?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
         fetch(apiUrl + '/customers?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
-        fetch(apiUrl + '/transactions?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
     ]);
-
     state.products = products;
     state.companies = companies;
     state.customers = customers;
-    state.transactions = transactions;
+    state.transactions = []; // Deprecated: Transactions are now server-side paginated
 }
 
-function renderDashboard() {
-    const todayTransactions = state.transactions.filter(tx => isToday(tx.date));
-    const todaySales = todayTransactions.filter(tx => tx.type === 'sale');
-    const todayPurchases = todayTransactions.filter(tx => tx.type === 'purchase' || tx.type === 'advance_purchase');
-    const todayPayments = todayTransactions.filter(tx => tx.type === 'payment_received');
-
-    const totalSale = todaySales.reduce((carry, tx) => carry + parseAmount(tx.total), 0);
-    const totalPurchase = todayPurchases.reduce((carry, tx) => carry + parseAmount(tx.total), 0);
-    const totalPayments = todayPayments.reduce((carry, tx) => carry + parseAmount(tx.paid), 0);
-    const lowStockProducts = getLowStockProducts();
-    const topSellingProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'sale'));
-    const topPurchasedProducts = getTopProducts(state.transactions.filter(tx => tx.type === 'purchase' || tx.type === 'advance_purchase'));
-    const lowStockPage = getPaginatedRows(lowStockProducts, 'dashboard_low_stock');
-    const topSellingPage = getPaginatedRows(topSellingProducts, 'dashboard_top_sales');
-    const topPurchasedPage = getPaginatedRows(topPurchasedProducts, 'dashboard_top_purchases');
+async function renderDashboard() {
+    const resp = await fetch(`${apiUrl}/dashboardSummary`);
+    const summary = await resp.json();
+    const lowStockProducts = summary.low_stock || [];
+    const topSellingProducts = summary.top_sales || [];
+    const topPurchasedProducts = summary.top_purchases || [];
 
     document.getElementById('posContent').innerHTML = `
-        <div class="row mb-3">
-            <div class="col"><div class="alert alert-info">Today Sales: Rs ${totalSale.toLocaleString()}</div></div>
-            <div class="col"><div class="alert alert-success">Today Purchases: Rs ${totalPurchase.toLocaleString()}</div></div>
-            <div class="col"><div class="alert alert-warning">Today Payments: Rs ${totalPayments.toLocaleString()}</div></div>
-        </div>
         <div class="row">
             <div class="col-md-4">
                 <h5>Low Stock Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Stock</th><th>Unit</th></tr></thead>
-                    <tbody>${lowStockPage.rows.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
+                    <tbody>${lowStockProducts.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('dashboard_low_stock', lowStockProducts.length, 'products')}
             </div>
             <div class="col-md-4">
                 <h5>Top Selling Products</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
-                    <tbody>${topSellingPage.rows.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
+                    <tbody>${topSellingProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('dashboard_top_sales', topSellingProducts.length, 'products')}
             </div>
             <div class="col-md-4">
                 <h5>Top Purchases</h5>
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
-                    <tbody>${topPurchasedPage.rows.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
+                    <tbody>${topPurchasedProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('dashboard_top_purchases', topPurchasedProducts.length, 'products')}
             </div>
         </div>
     `;
 }
 
-function renderProducts() {
+async function renderProducts() {
+    const result = await fetchServerPage('/products', 'products');
     const showBarcodeImage = supportsBarcodeMediaFields();
-    const productsPage = getPaginatedRows(state.products, 'products');
+
     document.getElementById('posContent').innerHTML = `
-        <div class="row mb-3">
-            <div class="col-md-3">
-                <h5>Add / Edit Product</h5>
-                <form id="productForm">
-                    <input type="hidden" id="prodId" />
-                    <input type="hidden" id="prodExistingImage" />
-                    ${usesScanFirstProductFlow() ? '<div class="form-group mb-3"><label>Barcode</label><input class="form-control" id="prodBarcode" placeholder="Scan barcode" autocomplete="off" /></div>' : ''}
-                    <div class="form-group mb-3"><label>Product Name</label><input class="form-control" id="prodName" placeholder="Name" required /></div>
-                    ${showBarcodeImage && !usesScanFirstProductFlow() ? '<div class="form-group mb-3"><label>Barcode</label><input class="form-control" id="prodBarcode" placeholder="Barcode" autocomplete="off" /></div>' : ''}
-                    <div class="form-group mb-3"><label>Category</label><select class="form-control" id="prodCategory"><option value="steel">Steel</option><option value="cement">Cement</option><option value="other">Other</option></select></div>
-                    <div class="form-group mb-3"><label>Unit</label><input class="form-control" id="prodUnit" placeholder="Unit" value="kg" required /></div>
-                    <div class="form-group mb-3"><label>Stock</label><input type="number" step="0.01" class="form-control" id="prodStock" placeholder="Stock" required /></div>
-                    <div class="form-group mb-3"><label>Cost Rate</label><input type="number" step="0.01" class="form-control" id="prodCost" placeholder="Cost Rate" required /></div>
-                    <div class="form-group mb-3"><label>Sale Rate</label><input type="number" step="0.01" class="form-control" id="prodSale" placeholder="Sale Rate" required /></div>
-                    ${showBarcodeImage ? `
-                    <div class="form-group mb-3">
-                        <label>Product Image</label>
-                        <input type="file" class="form-control" id="prodImageFile" accept="image/*" onchange="previewProductImage(event)">
-                        <div class="mt-2">
-                            <img id="prodImagePreview" src="" alt="Preview" style="display:none; max-width:100%; max-height:160px; object-fit:contain; border:1px solid #ddd; padding:4px;">
-                        </div>
-                    </div>` : ''}
-                    <button class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i>Save</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="resetProductForm()">Clear</button>
-                </form>
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5>${currentEditProductId ? 'Edit' : 'Add'} Product</h5>
+                        <form id="productForm" onsubmit="saveProduct(event)">
+                            <input type="hidden" id="productId">
+                            ${showBarcodeImage ? `
+                            <div class="form-group mb-2">
+                                <label>Barcode / SKU</label>
+                                <input type="text" class="form-control" id="productBarcode" placeholder="Scan or type barcode">
+                            </div>` : ''}
+                            <div class="form-group mb-2">
+                                <label>Name</label>
+                                <input type="text" class="form-control" id="productName" required>
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Category</label>
+                                <input type="text" class="form-control" id="productCategory" required>
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Unit</label>
+                                <input type="text" class="form-control" id="productUnit" required>
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Stock</label>
+                                <input type="number" class="form-control" id="productStock" step="0.01" value="0">
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Cost Rate</label>
+                                <input type="number" class="form-control" id="productCost" step="0.01" value="0">
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Sale Rate</label>
+                                <input type="number" class="form-control" id="productSale" step="0.01" value="0">
+                            </div>
+                            ${showBarcodeImage ? `
+                            <div class="form-group mb-3">
+                                <label>Product Image</label>
+                                <input type="file" class="form-control mb-1" id="productImage" accept="image/*">
+                                <div id="productImagePreview" style="max-height:100px;overflow:hidden;"></div>
+                            </div>
+                            ` : ''}
+                            <button type="submit" class="btn btn-success">${currentEditProductId ? 'Update' : 'Save'} Product</button>
+                            ${currentEditProductId ? '<button type="button" class="btn btn-secondary" onclick="resetProductForm()">Cancel</button>' : ''}
+                        </form>
+                    </div>
+                </div>
             </div>
             <div class="col-md-9">
                 <h5>Products</h5>
                 ${renderTableControls('products')}
                 <table class="table table-sm">
                     <thead><tr><th>ID</th>${showBarcodeImage ? '<th>Barcode</th>' : ''}<th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
-                    <tbody>${productsPage.rows.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('products', state.products.length, 'products')}
+                ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
             </div>
         </div>
     `;
-
-    document.getElementById('productForm').addEventListener('submit', async event => {
-        event.preventDefault();
-        const formData = new FormData();
-        formData.set('id', document.getElementById('prodId').value);
-        formData.set('barcode', document.getElementById('prodBarcode')?.value || '');
-        formData.set('name', document.getElementById('prodName').value);
-        formData.set('category', document.getElementById('prodCategory').value);
-        formData.set('unit', document.getElementById('prodUnit').value);
-        formData.set('stock', document.getElementById('prodStock').value);
-        formData.set('cost_rate', document.getElementById('prodCost').value);
-        formData.set('sale_rate', document.getElementById('prodSale').value);
-        formData.set('existing_image', document.getElementById('prodExistingImage')?.value || '');
-
-        const imageFile = document.getElementById('prodImageFile')?.files?.[0];
-        if (imageFile) {
-            formData.set('image_file', imageFile);
-        }
-
-        await fetch(apiUrl + '/products', {
-            method: 'POST',
-            body: formData
-        });
-
-        await loadData();
-        renderProducts();
-    });
-
-    if (usesScanFirstProductFlow()) {
-        document.getElementById('prodBarcode')?.focus();
-    }
 }
 
-function loadProduct(id) {
-    const product = getProduct(id);
-    if (!product) return;
-    document.getElementById('prodId').value = product.id;
-    if (document.getElementById('prodBarcode')) document.getElementById('prodBarcode').value = product.barcode || '';
-    document.getElementById('prodName').value = product.name;
-    document.getElementById('prodCategory').value = product.category;
-    document.getElementById('prodUnit').value = product.unit;
-    document.getElementById('prodStock').value = product.stock;
-    document.getElementById('prodCost').value = product.cost_rate;
-    document.getElementById('prodSale').value = product.sale_rate;
-    if (document.getElementById('prodExistingImage')) document.getElementById('prodExistingImage').value = product.image || '';
-    if (document.getElementById('prodImageFile')) document.getElementById('prodImageFile').value = '';
-    updateProductImagePreview(getProductImageUrl(product.image || ''));
-}
 
-function resetProductForm() {
-    document.getElementById('prodId').value = '';
-    if (document.getElementById('prodBarcode')) document.getElementById('prodBarcode').value = '';
-    document.getElementById('prodName').value = '';
-    document.getElementById('prodCategory').value = 'steel';
-    document.getElementById('prodUnit').value = 'kg';
-    document.getElementById('prodStock').value = '';
-    document.getElementById('prodCost').value = '';
-    document.getElementById('prodSale').value = '';
-    if (document.getElementById('prodExistingImage')) document.getElementById('prodExistingImage').value = '';
-    if (document.getElementById('prodImageFile')) document.getElementById('prodImageFile').value = '';
-    updateProductImagePreview('');
-    if (usesScanFirstProductFlow()) document.getElementById('prodBarcode')?.focus();
-}
+async function renderCompanies() {
+    const result = await fetchServerPage('/companies', 'companies');
 
-function updateProductImagePreview(src) {
-    const preview = document.getElementById('prodImagePreview');
-    if (!preview) return;
-
-    if (!src) {
-        preview.style.display = 'none';
-        preview.src = '';
-        return;
-    }
-
-    preview.src = src;
-    preview.style.display = 'block';
-}
-
-function previewProductImage(event) {
-    const file = event.target.files?.[0];
-    if (!file) {
-        updateProductImagePreview(getProductImageUrl(document.getElementById('prodExistingImage')?.value || ''));
-        return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = e => updateProductImagePreview(e.target?.result || '');
-    reader.readAsDataURL(file);
-}
-
-async function deleteProduct(id) {
-    if (!confirm('Delete product?')) return;
-    await fetch(apiUrl + '/products/delete/' + id, { method: 'POST' });
-    await loadData();
-    renderProducts();
-}
-
-function renderCompanies() {
-    const companiesPage = getPaginatedRows(state.companies, 'companies');
     document.getElementById('posContent').innerHTML = `
         <div class="row">
-            <div class="col-md-4">
-                <h5>Supplier</h5>
-                <form id="companyForm">
-                    <input type="hidden" id="compId" />
-                    <div class="form-group mb-3"><label>Company Name</label><input class="form-control" id="compName" placeholder="Name" required></div>
-                    <div class="form-group mb-3"><label>Contact</label><input class="form-control" id="compContact" placeholder="Contact"></div>
-                    <div class="form-group mb-3"><label>Address</label><input class="form-control" id="compAddress" placeholder="Address"></div>
-                    <button class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i>Save</button>
-                </form>
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5>${currentEditCompanyId ? 'Edit' : 'Add'} Supplier</h5>
+                        <form id="companyForm" onsubmit="saveCompany(event)">
+                            <input type="hidden" id="companyId">
+                            <div class="form-group mb-2">
+                                <label>Company Name</label>
+                                <input type="text" class="form-control" id="companyName" required>
+                            </div>
+                            <div class="form-group mb-2">
+                                <label>Contact</label>
+                                <input type="text" class="form-control" id="companyContact">
+                            </div>
+                            <div class="form-group mb-3">
+                                <label>Address</label>
+                                <input type="text" class="form-control" id="companyAddress">
+                            </div>
+                            <button type="submit" class="btn btn-success">${currentEditCompanyId ? 'Update' : 'Save'} Supplier</button>
+                            ${currentEditCompanyId ? '<button type="button" class="btn btn-secondary" onclick="resetCompanyForm()">Cancel</button>' : ''}
+                        </form>
+                    </div>
+                </div>
             </div>
             <div class="col-md-8">
                 <h5>Supplier List</h5>
                 ${renderTableControls('companies')}
                 <table class="table table-sm">
                     <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Address</th><th>Action</th></tr></thead>
-                    <tbody>${companiesPage.rows.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="5">No suppliers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${company.address}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="5">No suppliers found</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('companies', state.companies.length, 'suppliers')}
+                ${buildPaginationHtml('companies', result.pagination, result.data.length, 'suppliers')}
             </div>
         </div>
     `;
-
-    document.getElementById('companyForm').addEventListener('submit', async event => {
-        event.preventDefault();
-        const payload = {
-            id: document.getElementById('compId').value,
-            name: document.getElementById('compName').value,
-            contact: document.getElementById('compContact').value,
-            address: document.getElementById('compAddress').value
-        };
-
-        await fetch(apiUrl + '/companies', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-
-        await loadData();
-        renderCompanies();
-    });
 }
-
-function loadCompany(id) {
-    const company = getCompany(id);
-    if (!company) return;
-    document.getElementById('compId').value = company.id;
-    document.getElementById('compName').value = company.name;
-    document.getElementById('compContact').value = company.contact;
-    document.getElementById('compAddress').value = company.address;
-}
-
-async function deleteCompany(id) {
-    if (!confirm('Delete supplier?')) return;
-    await fetch(apiUrl + '/companies/delete/' + id, { method: 'POST' });
-    await loadData();
-    renderCompanies();
-}
-
-function renderCustomers() {
-    const customersPage = getPaginatedRows(state.customers, 'customers');
+async function renderCustomers() {
+    const result = await fetchServerPage('/customers', 'customers');
     document.getElementById('posContent').innerHTML = `
         <div class="row">
             <div class="col-md-4">
@@ -754,9 +655,9 @@ function renderCustomers() {
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
                     <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
-                    <tbody>${customersPage.rows.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${customer.total_purchases}</td><td>${customer.total_paid}</td><td>${customer.balance}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
-                ${renderTablePagination('customers', state.customers.length, 'customers')}
+                ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
             </div>
         </div>
     `;
@@ -795,10 +696,9 @@ async function deleteCustomer(id) {
     renderCustomers();
 }
 
-function renderSale(type = 'sale') {
+async function renderSale(type = 'sale') {
     if (type === 'purchase') {
-        const advancePurchases = state.transactions.filter(tx => tx.type === 'advance_purchase');
-        const advancePurchasesPage = getPaginatedRows(advancePurchases, 'purchase_pending');
+        const advancePurchasesPage = await fetchServerPage('/transactions?type=advance_purchase', 'purchase_pending');
         document.getElementById('posContent').innerHTML = `
             <div class="card">
                 <div class="card-body">
@@ -867,12 +767,12 @@ function renderSale(type = 'sale') {
                             ${renderTableControls('purchase_pending')}
                             <table class="table table-sm">
                                 <thead><tr><th>Date</th><th>Company</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-                                <tbody>${advancePurchasesPage.rows.map(tx => {
+                                <tbody>${advancePurchasesPage.data.map(tx => {
                                     const items = getTransactionItems(tx);
-                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
+                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
                                 }).join('') || '<tr><td colspan="7">No pending advance purchases</td></tr>'}</tbody>
                             </table>
-                            ${renderTablePagination('purchase_pending', advancePurchases.length, 'records')}
+                            ${buildPaginationHtml('purchase_pending', advancePurchasesPage.pagination, advancePurchasesPage.data.length, 'records')}
                         </div>
                     </div>
                 </div>
@@ -890,8 +790,7 @@ function renderSale(type = 'sale') {
         return;
     }
 
-    const recentSales = state.transactions.filter(tx => tx.type === 'sale');
-    const recentSalesPage = getPaginatedRows(recentSales, 'sale_recent');
+    const recentSalesPage = await fetchServerPage('/transactions?type=sale', 'sale_recent');
 
     document.getElementById('posContent').innerHTML = `
         <div class="card">
@@ -963,12 +862,12 @@ function renderSale(type = 'sale') {
                         ${renderTableControls('sale_recent')}
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-                            <tbody>${recentSalesPage.rows.map(tx => {
+                            <tbody>${recentSalesPage.data.map(tx => {
                                 const items = getTransactionItems(tx);
-                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
                             }).join('') || '<tr><td colspan="7">No sales yet</td></tr>'}</tbody>
                         </table>
-                        ${renderTablePagination('sale_recent', recentSales.length, 'sales')}
+                        ${buildPaginationHtml('sale_recent', recentSalesPage.pagination, recentSalesPage.data.length, 'sales')}
                     </div>
                 </div>
             </div>
@@ -983,71 +882,128 @@ function renderSale(type = 'sale') {
     }
 }
 
-function renderRestaurantSale() {
+
+async function renderRestaurantSale() {
     const groupedProducts = {
         steel: state.products.filter(product => product.category === 'steel'),
         cement: state.products.filter(product => product.category === 'cement'),
         other: state.products.filter(product => product.category === 'other'),
     };
 
+    const salesResult = await fetchServerPage('/transactions?type=sale', 'sale_recent');
+
     document.getElementById('posContent').innerHTML = `
-        <div class="row g-3">
-            <div class="col-lg-8">
-                <div class="card">
-                    <div class="card-body">
-                        <h4 class="mb-3">Restaurant Menu</h4>
-                        ${Object.entries(groupedProducts).map(([category, products]) => `
-                            <div class="mb-4">
-                                <h6 class="text-uppercase">${category}</h6>
-                                <div class="row g-3">
-                                    ${products.map(product => `
-                                        <div class="col-md-4">
-                                            <div class="card h-100 border">
-                                                    ${product.image ? `<img src="${getProductImageUrl(product.image)}" alt="${product.name}" class="card-img-top" style="height: 150px; object-fit: cover;">` : ''}
-                                                <div class="card-body d-flex flex-column">
-                                                    <h6 class="card-title">${product.name}</h6>
-                                                    <p class="text-muted mb-2">${product.unit}</p>
-                                                    <div class="mt-auto d-flex justify-content-between align-items-center">
-                                                        <strong>Rs ${formatAmount(product.sale_rate)}</strong>
-                                                        <button class="btn btn-sm btn-primary" onclick="addRestaurantMenuItem(${product.id})">Add</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    `).join('') || '<div class="col-12"><div class="alert alert-light border">No items in this category.</div></div>'}
+        <div class="row">
+            <div class="col-lg-6 pr-lg-1">
+                <div class="card h-100">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                            <h5 class="mb-0 text-primary"><i class="fa fa-shopping-cart me-2"></i>Current Order</h5>
+                            <button class="btn btn-sm btn-outline-danger" onclick="saleCart=[]; renderSaleCart(); updateSaleTotals();"><i class="fa fa-trash me-1"></i>Clear</button>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <label class="small text-muted mb-1">Customer / Table</label>
+                                <input type="text" class="form-control form-control-sm" id="saleCustomer" placeholder="Walk-in / Table name">
+                            </div>
+                            <div class="col-6">
+                                <label class="small text-muted mb-1">Mobile</label>
+                                <input type="text" class="form-control form-control-sm" id="saleMobile" placeholder="Optional mobile">
+                            </div>
+                        </div>
+                        <div id="saleCartArea" class="mb-3" style="min-height: 250px; max-height: 400px; overflow-y: auto;">
+                            <!-- items go here -->
+                        </div>
+                        <div class="bg-light p-3 rounded mt-auto border">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="fw-bold">Total:</span>
+                                <span class="fw-bold fs-5 text-success">Rs <span id="saleTotalText">0.00</span></span>
+                                <input type="hidden" id="saleTotal" value="0">
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="small text-muted mb-1">Paid Amount</label>
+                                    <input type="number" class="form-control form-control-sm border-primary" id="saleReceived" step="0.01" oninput="calcRemaining()">
+                                </div>
+                                <div class="col-6">
+                                    <label class="small text-muted mb-1">Change/Remaining</label>
+                                    <input type="text" class="form-control form-control-sm" id="saleRemaining" readonly>
                                 </div>
                             </div>
-                        `).join('')}
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-primary btn-lg fw-bold shadow-sm" onclick="saveSale()"><i class="fa fa-check-circle me-2"></i>Complete Order</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="col-lg-4">
-                <div class="card">
-                    <div class="card-body">
-                        <h5>Order</h5>
-                        <div class="form-group mb-3">
-                            <label>Customer / Table</label>
-                            <input type="text" class="form-control" id="saleCustomer" placeholder="Walk-in / Table name">
+            <div class="col-lg-6 pl-lg-1 mt-3 mt-lg-0">
+                <div class="card h-100">
+                    <div class="card-body p-3">
+                        <ul class="nav nav-pills mb-3 nav-fill" id="menuTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-bold" id="tab-other" data-bs-toggle="tab" data-bs-target="#menu-other" type="button" role="tab">All Menu</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold" id="tab-steel" data-bs-toggle="tab" data-bs-target="#menu-steel" type="button" role="tab">Drinks & Addons</button>
+                            </li>
+                        </ul>
+                        <div class="tab-content" id="menuTabsContent">
+                            <div class="tab-pane fade show active" id="menu-other" role="tabpanel">
+                                <div class="row g-2">
+                                    ${groupedProducts.other.map(p => `
+                                    <div class="col-4 col-md-3">
+                                        <div class="card h-100 text-center cursor-pointer product-card-btn border-primary shadow-sm hover-elevate transition-all" onclick="addRestaurantItem(${p.id}, '${p.name}', '${p.category}', '${p.unit}', ${p.sale_rate})">
+                                            <div class="card-body p-2 d-flex flex-column justify-content-center align-items-center">
+                                                ${p.image ? `<img src="${getProductImageUrl(p.image)}" class="img-fluid mb-2 rounded" style="max-height:60px; object-fit:cover;" alt="${p.name}">` : '<div class="mb-2 bg-light rounded d-flex align-items-center justify-content-center" style="width:100%; height:60px;"><i class="fa fa-utensils text-muted fs-4"></i></div>'}
+                                                <h6 class="card-title text-truncate w-100 mb-1" style="font-size:0.8rem;" title="${p.name}">${p.name}</h6>
+                                                <p class="card-text text-success fw-bold mb-0" style="font-size:0.85rem;">Rs${p.sale_rate}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    `).join('') || '<p class="text-muted small">No menu items found.</p>'}
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="menu-steel" role="tabpanel">
+                                <div class="row g-2">
+                                    ${groupedProducts.steel.map(p => `
+                                    <div class="col-4 col-md-3">
+                                        <div class="card h-100 text-center cursor-pointer product-card-btn border-info shadow-sm hover-elevate transition-all" onclick="addRestaurantItem(${p.id}, '${p.name}', '${p.category}', '${p.unit}', ${p.sale_rate})">
+                                            <div class="card-body p-2 d-flex flex-column justify-content-center align-items-center">
+                                                ${p.image ? `<img src="${getProductImageUrl(p.image)}" class="img-fluid mb-2 rounded" style="max-height:60px; object-fit:cover;" alt="${p.name}">` : '<div class="mb-2 bg-light rounded d-flex align-items-center justify-content-center" style="width:100%; height:60px;"><i class="fa fa-coffee text-muted fs-4"></i></div>'}
+                                                <h6 class="card-title text-truncate w-100 mb-1" style="font-size:0.8rem;" title="${p.name}">${p.name}</h6>
+                                                <p class="card-text text-success fw-bold mb-0" style="font-size:0.85rem;">Rs${p.sale_rate}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    `).join('') || '<p class="text-muted small">No items found.</p>'}
+                                </div>
+                            </div>
                         </div>
-                        <div class="form-group mb-3">
-                            <label>Mobile</label>
-                            <input type="text" class="form-control" id="saleMobile" placeholder="Optional mobile">
+
+                        <hr>
+                        <h6 class="mt-3 text-secondary"><i class="fa fa-history me-2"></i>Recent Orders</h6>
+                        ${renderTableControls('sale_recent')}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle" style="font-size:0.85rem;">
+                                <thead class="table-light"><tr><th>Time</th><th>Table</th><th>Items</th><th>Total</th><th>Status</th><th>Act</th></tr></thead>
+                                <tbody>${salesResult.data.map(tx => {
+                                    const itemsText = getItemQuantitySummary(getTransactionItems(tx));
+                                    const timeStr = new Date(tx.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                                    const isPaid = parseAmount(tx.remaining) <= 0;
+                                    const statusBadge = isPaid ? '<span class="badge bg-success">Paid</span>' : '<span class="badge bg-warning text-dark">Due</span>';
+                                    return `<tr>
+                                        <td>${timeStr}</td>
+                                        <td class="fw-bold">${tx.customer_name || 'Walk-in'}</td>
+                                        <td title="${itemsText}" class="text-truncate" style="max-width: 100px;">${itemsText}</td>
+                                        <td class="fw-bold text-success">Rs ${formatAmount(tx.total)}</td>
+                                        <td>${statusBadge}</td>
+                                        <td><button class="btn btn-outline-primary btn-sm px-2 py-0" onclick="printTransaction(${tx.id})" title="Print Receipt"><i class="fa-solid fa-print"></i></button></td>
+                                    </tr>`;
+                                }).join('') || '<tr><td colspan="6" class="text-center text-muted">No orders today</td></tr>'}</tbody>
+                            </table>
                         </div>
-                        <div id="saleCartArea" class="mb-3"></div>
-                        <div class="form-group mb-3">
-                            <label>Cart Total</label>
-                            <input type="number" class="form-control" id="saleTotal" readonly step="0.01">
-                        </div>
-                        <div class="form-group mb-3">
-                            <label>Amount Received</label>
-                            <input type="number" class="form-control" id="saleReceived" step="0.01" oninput="calcRemaining()">
-                        </div>
-                        <div class="form-group mb-3">
-                            <label>Remaining</label>
-                            <input type="number" class="form-control" id="saleRemaining" readonly step="0.01">
-                        </div>
-                        <button class="btn btn-primary" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i>Save Order</button>
-                        <button class="btn btn-primary" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
+                        ${buildPaginationHtml('sale_recent', salesResult.pagination, salesResult.data.length, 'orders')}
                     </div>
                 </div>
             </div>
@@ -1055,130 +1011,8 @@ function renderRestaurantSale() {
     `;
 
     renderSaleCart();
-    updateSaleTotals();
+    calcRemaining();
 }
-
-function addRestaurantMenuItem(productId) {
-    const product = getProduct(productId);
-    if (!product) return;
-
-    const existing = saleCart.find(item => String(item.product_id) === String(product.id));
-    if (existing) {
-        existing.quantity += 1;
-        existing.total = existing.quantity * parseAmount(existing.rate);
-    } else {
-        saleCart.push(normalizeItem({
-            product_id: product.id,
-            product_name: product.name,
-            category: product.category,
-            quantity: 1,
-            unit: product.unit,
-            rate: product.sale_rate,
-            total: product.sale_rate
-        }));
-    }
-
-    renderSaleCart();
-    updateSaleTotals();
-}
-
-function renderSaleCart() {
-    const container = document.getElementById('saleCartArea');
-    if (!container) return;
-
-    if (!saleCart.length) {
-        container.innerHTML = '<div class="alert alert-light border">No items in the cart yet.</div>';
-        return;
-    }
-
-    if (isRestaurantPos()) {
-        container.innerHTML = `
-            <table class="table table-sm">
-                <thead><tr><th>Item</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead>
-                <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td><button class="btn btn-sm btn-light" onclick="decreaseSaleCartItem(${index})">-</button> <span class="mx-2">${formatAmount(item.quantity)}</span> <button class="btn btn-sm btn-light" onclick="increaseSaleCartItem(${index})">+</button></td><td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
-            </table>
-        `;
-        return;
-    }
-
-    container.innerHTML = `
-        <table class="table table-sm">
-            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
-            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
-        </table>
-    `;
-}
-
-function renderAdvanceCart() {
-    const container = document.getElementById('advanceCartArea');
-    if (!container) return;
-
-    if (!advanceCart.length) {
-        container.innerHTML = '<div class="alert alert-light border">No items in the cart yet.</div>';
-        return;
-    }
-
-    container.innerHTML = `
-        <table class="table table-sm">
-            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
-            <tbody>${advanceCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeAdvanceItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
-        </table>
-    `;
-}
-
-function loadSaleProducts() {
-    const category = document.getElementById('saleCategory')?.value;
-    const select = document.getElementById('saleProduct');
-    if (!select) return;
-
-    const products = state.products.filter(product => product.category === category);
-    select.innerHTML = products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}" data-barcode="${product.barcode || ''}">${product.name}</option>`).join('');
-    updateSaleProductDetails();
-}
-
-function updateSaleProductDetails() {
-    const select = document.getElementById('saleProduct');
-    const option = select?.selectedOptions?.[0];
-    if (!option) {
-        document.getElementById('saleRate').value = '';
-        document.getElementById('saleUnit').value = '';
-        document.getElementById('saleLineTotal').value = '';
-        return;
-    }
-
-    document.getElementById('saleRate').value = option.dataset.rate || '';
-    document.getElementById('saleUnit').value = option.dataset.unit || '';
-    calcSaleLineTotal();
-}
-
-function handleSaleBarcodeScan(event) {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-
-    const barcodeField = document.getElementById('saleBarcode');
-    const product = getProductByBarcode(barcodeField?.value);
-    if (!product) {
-        alert('No product found for this barcode.');
-        return;
-    }
-
-    document.getElementById('saleCategory').value = product.category;
-    loadSaleProducts();
-    document.getElementById('saleProduct').value = product.id;
-    updateSaleProductDetails();
-    document.getElementById('saleQty').value = parseAmount(document.getElementById('saleQty').value) || 1;
-    calcSaleLineTotal();
-    barcodeField.value = '';
-}
-
-function calcSaleLineTotal() {
-    const quantity = parseAmount(document.getElementById('saleQty')?.value);
-    const rate = parseAmount(document.getElementById('saleRate')?.value);
-    const total = quantity * rate;
-    const field = document.getElementById('saleLineTotal');
-    if (field) field.value = total ? formatAmount(total) : '';
-}
-
 function addSaleItem() {
     const productId = document.getElementById('saleProduct').value;
     const product = getProduct(productId);
@@ -1543,109 +1377,66 @@ function printTransaction(id) {
     }
 }
 
-function renderTransactions() {
-    const transactionsPage = getPaginatedRows(state.transactions, 'transactions');
+
+async function renderTransactions() {
+    const result = await fetchServerPage('/transactions', 'transactions');
 
     document.getElementById('posContent').innerHTML = `
         ${renderTableControls('transactions')}
         <table id="transactionsTable" class="table table-sm">
             <thead><tr><th>Date</th><th>Customer/Supplier</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
-            <tbody>${transactionsPage.rows.map(tx => {
-                const name = tx.type === 'sale' || tx.type === 'payment_received' ? getCustomer(tx.customer_id)?.name || 'N/A' : (getCompany(tx.company_id)?.name || 'N/A');
-                const items = getTransactionItems(tx);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${name}</td><td>${tx.type}</td><td>${getItemNames(items)}</td><td>${getItemQuantitySummary(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'transactions')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
-            }).join('') || '<tr><td colspan="8">No transactions found</td></tr>'}</tbody>
+            <tbody>${result.data.map(tx => {
+                const isSale = tx.type === 'sale';
+                const party = isSale ? (tx.customer_name || 'Walk-in') : (tx.company_name || 'N/A');
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${party}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+            }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
-        ${renderTablePagination('transactions', state.transactions.length, 'transactions')}
+        ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}
     `;
 }
 
-async function deleteTransaction(id, panel = 'transactions') {
-    if (!confirm('Delete record?')) return;
-    await fetch(apiUrl + '/transactions/delete/' + id, { method: 'POST' });
-    await loadData();
+async function renderPendingPayments() {
+    const result = await fetchServerPage('/transactions?type=sale&remaining_only=1', 'pending_payments');
 
-    if (panel === 'purchase') {
-        renderSale('purchase');
-        return;
-    }
-
-    renderTransactions();
-}
-
-function renderPendingPayments() {
-    const pendingSales = state.transactions.filter(tx => tx.type === 'sale' && parseAmount(tx.remaining) > 0);
-    const pendingSalesPage = getPaginatedRows(pendingSales, 'pending_payments');
     document.getElementById('posContent').innerHTML = `
         <h5>Pending Payments</h5>
         ${renderTableControls('pending_payments')}
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-            <tbody>${pendingSalesPage.rows.map(tx => {
-                const customer = getCustomer(tx.customer_id);
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${customer?.name || 'N/A'}</td><td>${customer?.mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})"><i class="fa-solid fa-receipt"></i>Receive</button> <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
-            }).join('') || '<tr><td colspan="8">No pending payments found</td></tr>'}</tbody>
+            <tbody>${result.data.map(tx => {
+                const payButton = parseAmount(tx.remaining) > 0
+                    ? `<button class="btn btn-sm btn-success" onclick="openPaymentForm(${tx.id})">Receive</button>`
+                    : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.customer_name || 'N/A'}</td><td>${tx.customer_mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+            }).join('') || '<tr><td colspan="8">No pending payments</td></tr>'}</tbody>
         </table>
-        ${renderTablePagination('pending_payments', pendingSales.length, 'records')}
-        <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
-            <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closeReceivePaymentForm()">&times;</div>
-            <h4>Receive Payment</h4>
-            <div class="form-group mb-3"><label>Transaction ID:</label><input type="text" class="form-control" id="rpTxId" readonly></div>
-            <div class="form-group mb-3"><label>Customer:</label><input type="text" class="form-control" id="rpCustomer" readonly></div>
-            <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="rpRemaining" readonly step="0.01"></div>
-            <div class="form-group mb-3"><label>Amount to Receive:</label><input type="number" class="form-control" id="rpAmount" placeholder="Enter amount" step="0.01" required></div>
-            <button class="btn btn-success" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
-            <button class="btn btn-secondary" onclick="closeReceivePaymentForm()">Cancel</button>
-        </div>
-        <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
+        ${buildPaginationHtml('pending_payments', result.pagination, result.data.length, 'records')}
     `;
 }
-
-function openPendingPaymentWhatsapp(txId) {
-    const tx = state.transactions.find(transaction => transaction.id == txId);
-    if (!tx) return;
-
-    const customer = getCustomer(tx.customer_id);
-    const mobile = normalizeWhatsappNumber(customer?.mobile || '');
-    if (!mobile) {
-        alert('Customer mobile number is missing or invalid.');
-        return;
-    }
-
-    const customerName = customer?.name || 'Customer';
-    const remaining = formatAmount(tx.remaining);
-    const total = formatAmount(tx.total);
-    const message = `Assalam o Alaikum ${customerName}, this is a reminder from ${posType === 'restaurant' ? 'our restaurant' : 'our POS'}. Your pending amount is Rs ${remaining} against invoice total Rs ${total}. Please clear the balance at your earliest convenience.`;
-    const whatsappUrl = `https://web.whatsapp.com/send?phone=${encodeURIComponent(mobile)}&text=${encodeURIComponent(message)}`;
-    window.open(whatsappUrl, '_blank', 'noopener');
-}
-
-function renderPendingPurchases() {
-    const pendingPurchases = state.transactions.filter(tx => tx.type === 'advance_purchase');
-    const paymentReceipts = state.transactions.filter(tx => tx.type === 'advance_payment');
-    const pendingPurchasesPage = getPaginatedRows(pendingPurchases, 'pending_purchases');
-    const paymentReceiptsPage = getPaginatedRows(paymentReceipts, 'purchase_receipts');
+async function renderPendingPurchases() {
+    const pendingPurchasesPage = await fetchServerPage('/transactions?type=advance_purchase&remaining_only=1', 'pending_purchases');
+    const paymentReceiptsPage = await fetchServerPage('/transactions?type=advance_payment', 'purchase_receipts');
     document.getElementById('posContent').innerHTML = `
         <h5>Pending Purchases</h5>
         ${renderTableControls('pending_purchases')}
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
-            <tbody>${pendingPurchasesPage.rows.map(tx => {
-                const company = getCompany(tx.company_id);
+            <tbody>${pendingPurchasesPage.data.map(tx => {
+                const companyName = tx.company_name || getCompany(tx.company_id)?.name;
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
                     : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${company?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>
-        ${renderTablePagination('pending_purchases', pendingPurchases.length, 'records')}
+        ${buildPaginationHtml('pending_purchases', pendingPurchasesPage.pagination, pendingPurchasesPage.data.length, 'records')}
         <h5 class="mt-4">Purchase Payment Receipts</h5>
         ${renderTableControls('purchase_receipts')}
         <table class="table table-sm">
             <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
-            <tbody>${paymentReceiptsPage.rows.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
+            <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
-        ${renderTablePagination('purchase_receipts', paymentReceipts.length, 'receipts')}
+        ${buildPaginationHtml('purchase_receipts', paymentReceiptsPage.pagination, paymentReceiptsPage.data.length, 'receipts')}
         <div id="receivePurchaseModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
             <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closePurchasePaymentForm()">&times;</div>
             <h4>Receive Purchase Payment</h4>
@@ -1899,8 +1690,8 @@ function renderReportArea() {
     }
 
     const data = currentReportData;
-    const salesPage = getPaginatedRows(data.salesRows || [], 'report_sales');
-    const purchasePage = getPaginatedRows(data.purchaseRows || [], 'report_purchases');
+    const salesPage = getClientPaginatedRows(data.salesRows || [], 'report_sales');
+    const purchasePage = getClientPaginatedRows(data.purchaseRows || [], 'report_purchases');
     const totalSales = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
     const totalSalesPaid = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
     const totalPurchases = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
@@ -1929,7 +1720,7 @@ function renderReportArea() {
                             <thead><tr><th>Date</th><th>Transactions</th><th>Customers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${salesPage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
                         </table>
-                        ${renderTablePagination('report_sales', (data.salesRows || []).length, 'rows')}
+                        ${buildPaginationHtml('report_sales', salesPage.pagination, salesPage.rows.length, 'rows')}
                     </div>
                 </div>
             </div>
@@ -1948,7 +1739,7 @@ function renderReportArea() {
                             <thead><tr><th>Date</th><th>Transactions</th><th>Suppliers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${purchasePage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>
                         </table>
-                        ${renderTablePagination('report_purchases', (data.purchaseRows || []).length, 'rows')}
+                        ${buildPaginationHtml('report_purchases', purchasePage.pagination, purchasePage.rows.length, 'rows')}
                     </div>
                 </div>
             </div>
@@ -1995,7 +1786,9 @@ async function init() {
     renderCurrentPanel();
 }
 
-function renderCurrentPanel() {
+async function renderCurrentPanel() {
+    document.getElementById('posContent').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+    
     const activeMap = {
         dashboard: 'navDashboard',
         products: 'navProducts',

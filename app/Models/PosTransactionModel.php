@@ -17,7 +17,8 @@ class PosTransactionModel extends Model
     protected function applyPeriodFilter(self $builder, ?string $period = null): self
     {
         if ($period === 'today') {
-            $builder->where('DATE(date)', date('Y-m-d'));
+            $builder->where('date >=', date('Y-m-d 00:00:00'))
+                    ->where('date <=', date('Y-m-d 23:59:59'));
         } elseif ($period === 'week') {
             $builder->where('date >=', date('Y-m-d H:i:s', strtotime('-7 days')));
         } elseif ($period === 'month') {

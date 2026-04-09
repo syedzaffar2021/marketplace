@@ -21,6 +21,7 @@ $routes->group('pos', [], static function ($routes) {
     // NOTE: No session filter so API-like calls (such as direct curl) work instantly.
     // Keep this in development if you are testing with cookie auth or non-auth clients.
     $routes->get('/', 'Pos::index');
+    $routes->get('dashboardSummary', 'Pos::dashboardSummary');
     $routes->get('products', 'Pos::products');
     $routes->post('products', 'Pos::products');
     $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');
@@ -48,6 +49,7 @@ $routes->group('pos', [], static function ($routes) {
 // Public API for easy cURL testing (no session required). ONLY for local/dev.
 $routes->group('api/pos', [], static function ($routes) {
     $routes->get('seed', 'Pos::seedAsmashahData');
+    $routes->get('dashboardSummary', 'Pos::dashboardSummary');
     $routes->get('products', 'Pos::products');
     $routes->post('products', 'Pos::products');
     $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');

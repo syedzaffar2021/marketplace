@@ -84,6 +84,59 @@ class Pos extends BaseController
         return '';
     }
 
+        public function dashboardSummary()
+    {
+        $lowStock = $this->productModel->builder()->where('stock <=', 20)->orderBy('stock', 'ASC')->get(5)->getResultArray();
+
+        $transactions = $this->transactionModel
+            ->where('date >=', date('Y-m-d H:i:s', strtotime('-30 days')))
+            ->whereIn('type', ['sale', 'purchase'])
+            ->findAll();
+        
+        $topSales = [];
+        $topPurchases = [];
+        
+        foreach ($transactions as $tx) {
+            $items = [];
+            if (!empty($tx['items'])) {
+                $items = json_decode($tx['items'], true);
+            } elseif (!empty($tx['product_id'])) {
+                $items = [['product_id' => $tx['product_id'], 'quantity' => $tx['quantity'], 'total' => $tx['total'], 'product_name' => '']];
+            }
+            if (!is_array($items)) continue;
+
+            foreach ($items as $item) {
+                $pId = $item['product_id'] ?? 0;
+                if (!$pId) continue;
+                
+                if ($tx['type'] === 'sale') {
+                    if (!isset($topSales[$pId])) {
+                        $product = $this->productModel->find($pId);
+                        $topSales[$pId] = ['product_id' => $pId, 'product_name' => $item['product_name'] ?? ($product['name'] ?? 'Unknown'), 'quantity' => 0, 'total' => 0];
+                    }
+                    $topSales[$pId]['quantity'] += (float) ($item['quantity'] ?? 0);
+                    $topSales[$pId]['total'] += (float) ($item['total'] ?? 0);
+                } else {
+                    if (!isset($topPurchases[$pId])) {
+                        $product = $this->productModel->find($pId);
+                        $topPurchases[$pId] = ['product_id' => $pId, 'product_name' => $item['product_name'] ?? ($product['name'] ?? 'Unknown'), 'quantity' => 0, 'total' => 0];
+                    }
+                    $topPurchases[$pId]['quantity'] += (float) ($item['quantity'] ?? 0);
+                    $topPurchases[$pId]['total'] += (float) ($item['total'] ?? 0);
+                }
+            }
+        }
+
+        usort($topSales, function($a, $b) { return $b['quantity'] <=> $a['quantity']; });
+        usort($topPurchases, function($a, $b) { return $b['quantity'] <=> $a['quantity']; });
+
+        return $this->response->setJSON([
+            'low_stock' => $lowStock,
+            'top_sales' => array_slice($topSales, 0, 5),
+            'top_purchases' => array_slice($topPurchases, 0, 5),
+        ]);
+    }
+
     public function index()
     {
         return view('pos/index', [
@@ -239,7 +292,16 @@ class Pos extends BaseController
         }
 
         if ($this->shouldPaginateApi()) {
-            return $this->paginatedResponse($this->productModel->builder(), 'id');
+            $builder = $this->productModel->builder();
+            $search = trim((string) $this->request->getGet('search'));
+            if ($search !== '') {
+                $builder->groupStart()
+                    ->like('name', $search)
+                    ->orLike('category', $search)
+                    ->orLike('barcode', $search)
+                ->groupEnd();
+            }
+            return $this->paginatedResponse($builder, 'id');
         }
 
         return $this->response->setJSON($this->productModel->orderBy('id', 'DESC')->findAll());
@@ -297,7 +359,15 @@ class Pos extends BaseController
             }
         }
         if ($this->shouldPaginateApi()) {
-            return $this->paginatedResponse($this->companyModel->builder(), 'id');
+            $builder = $this->companyModel->builder();
+            $search = trim((string) $this->request->getGet('search'));
+            if ($search !== '') {
+                $builder->groupStart()
+                    ->like('name', $search)
+                    ->orLike('contact', $search)
+                ->groupEnd();
+            }
+            return $this->paginatedResponse($builder, 'id');
         }
 
         return $this->response->setJSON($this->companyModel->orderBy('id', 'DESC')->findAll());
@@ -337,7 +407,15 @@ class Pos extends BaseController
             }
         }
         if ($this->shouldPaginateApi()) {
-            return $this->paginatedResponse($this->customerModel->builder(), 'id');
+            $builder = $this->customerModel->builder();
+            $search = trim((string) $this->request->getGet('search'));
+            if ($search !== '') {
+                $builder->groupStart()
+                    ->like('name', $search)
+                    ->orLike('mobile', $search)
+                ->groupEnd();
+            }
+            return $this->paginatedResponse($builder, 'id');
         }
 
         return $this->response->setJSON($this->customerModel->orderBy('id', 'DESC')->findAll());
@@ -544,21 +622,42 @@ class Pos extends BaseController
 
         if ($this->shouldPaginateApi()) {
             $builder = $this->transactionModel->builder();
+            $builder->select('pos_transactions.*, customers.name as customer_name, customers.mobile as customer_mobile, companies.name as company_name, companies.contact as company_contact');
+            $builder->join('customers', 'customers.id = pos_transactions.customer_id', 'left');
+            $builder->join('companies', 'companies.id = pos_transactions.company_id', 'left');
+
             $type = trim((string) $this->request->getGet('type'));
             $remainingOnly = $this->request->getGet('remaining_only') === '1';
 
             if ($type !== '') {
-                $builder->where('type', $type);
+                $builder->where('pos_transactions.type', $type);
             }
 
             if ($remainingOnly) {
-                $builder->where('remaining >', 0);
+                $builder->where('pos_transactions.remaining >', 0);
+            }
+
+            $search = trim((string) $this->request->getGet('search'));
+            if ($search !== '') {
+                $builder->groupStart()
+                    ->like('customers.name', $search)
+                    ->orLike('customers.mobile', $search)
+                    ->orLike('companies.name', $search)
+                    ->orLike('pos_transactions.items', $search)
+                ->groupEnd();
             }
 
             return $this->paginatedResponse($builder, 'date');
         }
-
-        return $this->response->setJSON($this->transactionModel->orderBy('date', 'DESC')->findAll());
+        return $this->response->setJSON(
+            $this->transactionModel
+                ->groupStart()
+                    ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
+                    ->orWhere('remaining >', 0)
+                ->groupEnd()
+                ->orderBy('date', 'DESC')
+                ->findAll()
+        );
     }
 
     public function transactionDelete($id)
