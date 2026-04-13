@@ -9,12 +9,12 @@ class PosTransactionModel extends Model
     protected $table = 'pos_transactions';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
+        'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'pre_booking', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
     ];
     protected $useTimestamps = true;
     protected $returnType = 'array';
 
-    protected function applyPeriodFilter(self $builder, ?string $period = null): self
+    public function applyPeriodFilter(\CodeIgniter\Database\BaseBuilder $builder, ?string $period = null): void
     {
         if ($period === 'today') {
             $builder->where('date >=', date('Y-m-d 00:00:00'))
@@ -26,20 +26,20 @@ class PosTransactionModel extends Model
         } elseif ($period === 'year') {
             $builder->where('date >=', date('Y-01-01 00:00:00'));
         }
-        
-        return $builder;
     }
 
-    public function getByType(string $type, ?string $period = null)
+    public function getByType(string $type, ?string $period = null): array
     {
-        $builder = $this->where('type', $type);
-        return $this->applyPeriodFilter($builder, $period)->findAll();
+        $builder = $this->builder()->where('type', $type);
+        $this->applyPeriodFilter($builder, $period);
+        return $builder->get()->getResultArray();
     }
 
     public function getByTypes(array $types, ?string $period = null): array
     {
-        $builder = $this->whereIn('type', $types);
-        return $this->applyPeriodFilter($builder, $period)->findAll();
+        $builder = $this->builder()->whereIn('type', $types);
+        $this->applyPeriodFilter($builder, $period);
+        return $builder->get()->getResultArray();
     }
 
     public function customer()

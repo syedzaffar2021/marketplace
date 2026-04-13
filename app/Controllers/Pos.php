@@ -358,8 +358,13 @@ class Pos extends BaseController
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
+        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND pos_transactions.type IN ('purchase', 'advance_purchase'))";
+        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND pos_transactions.type IN ('purchase', 'advance_purchase', 'advance_payment'))";
+        $select = "companies.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
+
         if ($this->shouldPaginateApi()) {
             $builder = $this->companyModel->builder();
+            $builder->select($select, false);
             $search = trim((string) $this->request->getGet('search'));
             if ($search !== '') {
                 $builder->groupStart()
@@ -370,7 +375,7 @@ class Pos extends BaseController
             return $this->paginatedResponse($builder, 'id');
         }
 
-        return $this->response->setJSON($this->companyModel->orderBy('id', 'DESC')->findAll());
+        return $this->response->setJSON($this->companyModel->select($select, false)->orderBy('id', 'DESC')->findAll());
     }
 
     public function companyDelete($id)
@@ -406,8 +411,13 @@ class Pos extends BaseController
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
+        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND pos_transactions.type = 'sale')";
+        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND pos_transactions.type IN ('sale', 'payment_received'))";
+        $select = "customers.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
+
         if ($this->shouldPaginateApi()) {
             $builder = $this->customerModel->builder();
+            $builder->select($select, false);
             $search = trim((string) $this->request->getGet('search'));
             if ($search !== '') {
                 $builder->groupStart()
@@ -418,7 +428,7 @@ class Pos extends BaseController
             return $this->paginatedResponse($builder, 'id');
         }
 
-        return $this->response->setJSON($this->customerModel->orderBy('id', 'DESC')->findAll());
+        return $this->response->setJSON($this->customerModel->select($select, false)->orderBy('id', 'DESC')->findAll());
     }
 
     public function customerDelete($id)
@@ -447,13 +457,6 @@ class Pos extends BaseController
                 if ($transaction && !empty($transaction['customer_id'])) {
                     $customerId = $transaction['customer_id'];
                     $paymentAmount = (float) ($post['paid'] ?? 0);
-                    $totalPaidNow = (float)$transaction['paid'] + $paymentAmount;
-                    $newRemaining = (float)$transaction['total'] - $totalPaidNow;
-
-                    // Update the original transaction's paid and remaining amounts                    
-                    $this->transactionModel->update($post['transaction_id'], [
-                        'remaining' => $newRemaining,
-                    ]);
 
                     $data = [
                         'type' => $type,
@@ -467,21 +470,20 @@ class Pos extends BaseController
                         'items' => $transaction['items'] ?? null,
                         'total' => $transaction['total'] ?? null,
                         'paid' => $paymentAmount,
-                        'remaining' => $newRemaining,
+                        'remaining' => 0, // No longer used as source of truth
                         'remarks' => $post['remarks'] ?? null,
                         'delivery_date' => $post['delivery_date'] ?? null,
                         'date' => date('Y-m-d H:i:s'),
                     ];
 
                     $this->transactionModel->insert($data);
-                    $this->customerModel->updateBalance($customerId, $transaction['total'] ?? 0, $paymentAmount);
                     $customer = $this->customerModel->find($customerId);
                     $this->logActivity(
                         'payment_received',
                         sprintf('Payment received for customer "%s"', (string) ($customer['name'] ?? ('Customer #' . $customerId)))
                     );
 
-                    return $this->response->setJSON(['success' => true]);
+                    return $this->response->setJSON(['success' => true, 'message' => 'Payment received successfully.']);
                 }
             }
 
@@ -489,13 +491,6 @@ class Pos extends BaseController
                 $transaction = $this->transactionModel->find($post['transaction_id']);
                 if ($transaction && !empty($transaction['company_id'])) {
                     $paymentAmount = (float) ($post['paid'] ?? 0);
-                    $totalPaidNow = (float) $transaction['paid'] + $paymentAmount;
-                    $newRemaining = (float) $transaction['total'] - $totalPaidNow;
-
-                    $this->transactionModel->update($post['transaction_id'], [
-                        'paid' => $totalPaidNow,
-                        'remaining' => $newRemaining,
-                    ]);
 
                     $data = [
                         'type' => $type,
@@ -509,7 +504,7 @@ class Pos extends BaseController
                         'items' => $transaction['items'] ?? null,
                         'total' => $transaction['total'] ?? null,
                         'paid' => $paymentAmount,
-                        'remaining' => $newRemaining,
+                        'remaining' => 0, // No longer used as source of truth
                         'remarks' => $post['remarks'] ?? null,
                         'delivery_date' => $post['delivery_date'] ?? null,
                         'date' => date('Y-m-d H:i:s'),
@@ -575,6 +570,7 @@ class Pos extends BaseController
                 'total' => $total,
                 'paid' => $paid,
                 'remaining' => $remaining,
+                'pre_booking' => !empty($post['pre_booking']) ? 1 : 0,
                 'remarks' => $post['remarks'] ?? null,
                 'delivery_date' => $post['delivery_date'] ?? null,
                 'date' => date('Y-m-d H:i:s'),
@@ -613,28 +609,55 @@ class Pos extends BaseController
                 }
             }
 
-            if ($type === 'sale' && !empty($customerId) && ! $customerWasCreated && method_exists($this->customerModel, 'updateBalance')) {
-                $this->customerModel->updateBalance((int)$customerId, $total, $paid);
+            if ($type === 'sale' && !empty($customerId) && ! $customerWasCreated) {
+                // Balance is now calculated dynamically, no need to update customer record
             }
 
             return $this->response->setJSON(['success' => true]);
         }
 
+        $subquery = "(SELECT COALESCE(SUM(p2.paid), 0) FROM pos_transactions p2 WHERE p2.prev_transaction_id = pos_transactions.id)";
+        $select = "pos_transactions.*, customers.name as customer_name, customers.mobile as customer_mobile, companies.name as company_name, companies.contact as company_contact, (pos_transactions.total - (pos_transactions.paid + $subquery)) as remaining";
+
+
+        $subquery = "(SELECT COALESCE(SUM(p2.paid), 0) 
+              FROM pos_transactions p2 
+              WHERE p2.prev_transaction_id = parent.id)";
+
+        $select = "pos_transactions.*, 
+                customers.name as customer_name, 
+                customers.mobile as customer_mobile, 
+                companies.name as company_name, 
+                companies.contact as company_contact, 
+                (parent.total - (parent.paid + $subquery)) as remaining";
         if ($this->shouldPaginateApi()) {
             $builder = $this->transactionModel->builder();
-            $builder->select('pos_transactions.*, customers.name as customer_name, customers.mobile as customer_mobile, companies.name as company_name, companies.contact as company_contact');
+            $builder->select($select, false);
+            $builder->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id)', 'left');
             $builder->join('customers', 'customers.id = pos_transactions.customer_id', 'left');
             $builder->join('companies', 'companies.id = pos_transactions.company_id', 'left');
 
             $type = trim((string) $this->request->getGet('type'));
+            $customerId = $this->request->getGet('customer_id');
+            $companyId = $this->request->getGet('company_id');
             $remainingOnly = $this->request->getGet('remaining_only') === '1';
 
             if ($type !== '') {
                 $builder->where('pos_transactions.type', $type);
             }
+            if ($customerId) {
+                $builder->where('pos_transactions.customer_id', $customerId);
+            }
+            if ($companyId) {
+                $builder->where('pos_transactions.company_id', $companyId);
+            }
 
             if ($remainingOnly) {
-                $builder->where('pos_transactions.remaining >', 0);
+                // Use WHERE with a correlated subquery instead of HAVING.
+                // HAVING does not work with countAllResults() because CI4 runs
+                // SELECT COUNT(*) which strips the SELECT aliases and loses column context.
+                // A WHERE subquery survives countAllResults() correctly.
+                $builder->where("(pos_transactions.total - (pos_transactions.paid + $subquery)) >", 0, false);
             }
 
             $search = trim((string) $this->request->getGet('search'));
@@ -651,10 +674,10 @@ class Pos extends BaseController
         }
         return $this->response->setJSON(
             $this->transactionModel
-                ->groupStart()
-                    ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
-                    ->orWhere('remaining >', 0)
-                ->groupEnd()
+                ->select($select, false)
+                ->join('customers', 'customers.id = pos_transactions.customer_id', 'left')
+                ->join('companies', 'companies.id = pos_transactions.company_id', 'left')
+                ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
                 ->orderBy('date', 'DESC')
                 ->findAll()
         );
@@ -717,11 +740,27 @@ class Pos extends BaseController
             ]);
         }
 
+        $customerId = $this->request->getGet('customer_id');
+        $companyId  = $this->request->getGet('company_id');
+
+        $db = \Config\Database::connect();
+
+        $saleBuilder     = $db->table('pos_transactions')->where('type', 'sale');
+        $purchaseBuilder = $db->table('pos_transactions')->whereIn('type', ['purchase', 'advance_purchase']);
+        $paymentBuilder  = $db->table('pos_transactions')->where('type', 'payment_received');
+
+        foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
+            $this->transactionModel->applyPeriodFilter($builder, $period);
+            if ($customerId) $builder->where('customer_id', $customerId);
+            if ($companyId)  $builder->where('company_id', $companyId);
+        }
+
         $summary = [
-            'sale' => $this->transactionModel->getByType('sale', $period),
-            'purchase' => $this->transactionModel->getByTypes(['purchase', 'advance_purchase'], $period),
-            'payments' => $this->transactionModel->getByType('payment_received', $period),
+            'sale'     => $saleBuilder->get()->getResultArray(),
+            'purchase' => $purchaseBuilder->get()->getResultArray(),
+            'payments' => $paymentBuilder->get()->getResultArray(),
         ];
+
         return $this->response->setJSON($summary);
     }
 
@@ -763,8 +802,8 @@ class Pos extends BaseController
 
         // sample customers:
         $customers = [
-            ['name' => 'Ali Khan', 'mobile' => '0311-0000000', 'total_purchases' => 0, 'total_paid' => 0, 'balance' => 0],
-            ['name' => 'Ayesha Noor', 'mobile' => '0321-1111111', 'total_purchases' => 0, 'total_paid' => 0, 'balance' => 0],
+            ['name' => 'Haji Bashir', 'mobile' => '0300-1112223'],
+            ['name' => 'Contractor Yusuf', 'mobile' => '0312-4445556'],
         ];
 
         foreach ($customers as $customer) {
