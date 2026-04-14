@@ -142,6 +142,7 @@ class Pos extends BaseController
         return view('pos/index', [
             'initialPanel' => 'dashboard',
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
         ]);
     }
 
@@ -260,6 +261,7 @@ class Pos extends BaseController
             return view('pos/index', [
                 'initialPanel' => 'products',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),
+                'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
             ]);
         }
 
@@ -338,6 +340,7 @@ class Pos extends BaseController
             return view('pos/index', [
                 'initialPanel' => 'companies',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),
+                'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
             ]);
         }
 
@@ -392,6 +395,7 @@ class Pos extends BaseController
             return view('pos/index', [
                 'initialPanel' => 'customers',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),
+                'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
             ]);
         }
 
@@ -445,6 +449,7 @@ class Pos extends BaseController
             return view('pos/index', [
                 'initialPanel' => 'transactions',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),
+                'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
             ]);
         }
 
@@ -703,6 +708,7 @@ class Pos extends BaseController
         return view('pos/index', [
             'initialPanel' => 'pending-payments',
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
         ]);
     }
 
@@ -711,6 +717,7 @@ class Pos extends BaseController
         return view('pos/index', [
             'initialPanel' => 'pending-purchases',
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
         ]);
     }
 
@@ -719,6 +726,7 @@ class Pos extends BaseController
         return view('pos/index', [
             'initialPanel' => 'sale',
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
         ]);
     }
 
@@ -727,6 +735,7 @@ class Pos extends BaseController
         return view('pos/index', [
             'initialPanel' => 'purchase',
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
+            'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
         ]);
     }
 
@@ -737,6 +746,7 @@ class Pos extends BaseController
             return view('pos/index', [
                 'initialPanel' => 'report',
                 'posType' => (string) (setting('Site.posType') ?? 'construction'),
+                'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
             ]);
         }
 

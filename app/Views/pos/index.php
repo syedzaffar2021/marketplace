@@ -1,5 +1,5 @@
 <?= $this->extend('layouts/main') ?>
-<?= $this->section('pageTitle') ?>Construction POS<?= $this->endSection() ?>
+<?= $this->section('pageTitle') ?><?= esc($siteName ?? 'Construction POS') ?><?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
 <div class="card">
@@ -85,6 +85,7 @@
 const apiUrl = '<?= site_url('pos') ?>';
 const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
 const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'construction')) ?>';
+const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
 let state = { products: [], companies: [], customers: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];
@@ -480,7 +481,7 @@ function printReportSection(type) {
         </style>
     </head>
     <body>
-        <h2>Construction POS</h2>
+        <h2>${siteName}</h2>
         <h3>${title}</h3>
         <p>Period: ${currentReportPeriod}</p>
         <p>Printed: ${receiptDate}</p>
@@ -1470,7 +1471,7 @@ function generateReceiptHTML(data, type, date = null) {
     </head>
     <body>
         <div class="center">
-            <h2>Construction POS</h2>
+            <h2>${siteName}</h2>
             <p>${data.title}</p>
             <p>Date: ${receiptDate}</p>
         </div>
@@ -1588,7 +1589,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
         </style>
     </head>
     <body>
-        <h2>Construction POS</h2>
+        <h2>${siteName}</h2>
         <h3>${title}</h3>
         <p><strong>Name:</strong> ${entityName}</p>
         <p><strong>Printed:</strong> ${new Date().toLocaleString()}</p>
@@ -1906,7 +1907,7 @@ function generatePaymentReceiptHTML(data, date = null) {
     </head>
     <body>
         <div class="center">
-            <h2>Construction POS</h2>
+            <h2>${siteName}</h2>
             <p>Payment Receipt</p>
             <p>Date: ${receiptDate}</p>
         </div>
@@ -1940,7 +1941,7 @@ function generatePurchasePaymentReceiptHTML(data, date = null) {
     </head>
     <body>
         <div class="center">
-            <h2>Construction POS</h2>
+            <h2>${siteName}</h2>
             <p>Purchase Payment Receipt</p>
             <p>Date: ${receiptDate}</p>
         </div>
