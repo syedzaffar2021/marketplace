@@ -12,7 +12,7 @@
     </div>
 </div>
 <div class="row g-4 mb-4">
-    <div class="col-12 col-xl-5">
+    <div class="col-12">
         <div class="card shadow-sm border-0 h-100">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-3">
@@ -170,9 +170,15 @@
                     <h2 class="h5 mb-1">Recent Transactions</h2>
                     <p class="text-muted small mb-0">Latest petty cash vouchers recorded in the system.</p>
                 </div>
-                <span id="pettyCashCount" class="badge bg-primary-subtle text-primary px-3 py-2">
-                    <?= count($transactions ?? []) ?> entries
-                </span>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="input-group input-group-sm" style="width: 250px;">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" id="pettyCashSearch" class="form-control" placeholder="Search vouchers..." autocomplete="off">
+                    </div>
+                    <span id="pettyCashCount" class="badge bg-primary-subtle text-primary px-3 py-2">
+                        Loading...
+                    </span>
+                </div>
             </div>
 
             <div class="card-body p-0">
@@ -190,39 +196,13 @@
                             </tr>
                         </thead>
                         <tbody id="pettyCashTableBody">
-                            <?php if (! empty($transactions)): ?>
-                                <?php foreach ($transactions as $row): ?>
-                                    <?php $isCredit = ($row['type'] ?? '') === 'credit'; ?>
-                                    <tr>
-                                        <td class="fw-semibold"><?= esc($row['voucher_no'] ?? '-') ?></td>
-                                        <td><?= esc($row['transaction_date'] ?? '-') ?></td>
-                                        <td>
-                                            <span class="badge <?= $isCredit ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?>">
-                                                <?= esc(ucfirst($row['type'] ?? '')) ?>
-                                            </span>
-                                        </td>
-                                        <td><?= esc($row['category'] ?? '-') ?></td>
-                                        <td class="text-end fw-semibold"><?= esc(number_format((float) ($row['amount'] ?? 0), 2)) ?></td>
-                                        <td><?= esc($row['description'] ?? '-') ?></td>
-                                        <td class="text-end">
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-primary"
-                                                onclick='printPettyCashVoucher(<?= json_encode($row, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'
-                                            >
-                                                <i class="fas fa-print me-1"></i>Print
-                                            </button>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php else: ?>
-                                <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">No petty cash transactions found yet.</td>
-                                </tr>
-                            <?php endif; ?>
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">Loading...</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
+                <div id="pettyCashPagination" class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 px-2 py-3 border-top"></div>
             </div>
         </div>
     </div>
@@ -252,6 +232,45 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const listUrl = '<?= site_url('petty-cash/list') ?>';
+    let currentPage = 1;
+    let currentSearch = '';
+    const perPage = 10;
+
+    const searchInput = document.getElementById('pettyCashSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', function (e) {
+            currentSearch = e.target.value;
+            currentPage = 1;
+            reloadTable();
+        });
+    }
+
+    const paginationContainer = document.getElementById('pettyCashPagination');
+
+    window.setPettyCashPage = function(page) {
+        currentPage = page;
+        reloadTable();
+    };
+
+    function renderPagination(pagination) {
+        if (!paginationContainer) return;
+        if (!pagination || pagination.total <= pagination.perPage) {
+            paginationContainer.innerHTML = '';
+            return;
+        }
+
+        const startItem = pagination.total === 0 ? 0 : ((pagination.page - 1) * pagination.perPage) + 1;
+        const endItem = Math.min(startItem + pagination.perPage - 1, pagination.total);
+
+        paginationContainer.innerHTML = `
+            <div class="small text-muted">Showing ${startItem}-${endItem} of ${pagination.total} entries</div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Pagination">
+                <button type="button" class="btn btn-outline-primary" onclick="setPettyCashPage(${pagination.page - 1})" ${pagination.page <= 1 ? 'disabled' : ''}>Prev</button>
+                <button type="button" class="btn btn-outline-primary disabled">Page ${pagination.page} / ${pagination.totalPages}</button>
+                <button type="button" class="btn btn-outline-primary" onclick="setPettyCashPage(${pagination.page + 1})" ${pagination.page >= pagination.totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+        `;
+    }
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, function (char) {
@@ -295,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
         }).join('');
 
-        countBadge.textContent = `${transactions.length} entr${transactions.length === 1 ? 'y' : 'ies'}`;
+        // Count badge now updated via total from server pagination below.
     }
 
     function formatAmount(value) {
@@ -383,7 +402,15 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     async function reloadTable() {
-        const response = await fetch(listUrl, {
+        const url = new URL(listUrl, window.location.origin);
+        url.searchParams.append('paginate', '1');
+        url.searchParams.append('page', currentPage);
+        url.searchParams.append('perPage', perPage);
+        if (currentSearch) {
+            url.searchParams.append('search', currentSearch);
+        }
+
+        const response = await fetch(url.toString(), {
             headers: {
                 'Accept': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest'
@@ -397,6 +424,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const result = await response.json();
         renderRows(result.transactions || []);
         renderSummary(result.summary || {});
+        renderPagination(result.pagination || null);
+        
+        if (result.pagination) {
+            countBadge.textContent = `${result.pagination.total} entries`;
+        } else {
+            countBadge.textContent = `${(result.transactions || []).length} entries`;
+        }
     }
 
     function showAlert(message, type) {
@@ -439,6 +473,9 @@ document.addEventListener('DOMContentLoaded', function () {
             submitBtn.innerHTML = '<i class="fas fa-save me-2"></i>Save Voucher';
         }
     });
+
+    // Initial fetch
+    reloadTable();
 });
 </script>
 <?= $this->endSection() ?>

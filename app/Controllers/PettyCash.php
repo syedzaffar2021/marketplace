@@ -18,12 +18,43 @@ class PettyCash extends BaseController
     public function list()
     {
         $model = new PettyCashModel();
+
+        $paginate = $this->request->getGet('paginate');
+        if ($paginate) {
+            $page = (int) $this->request->getGet('page') ?: 1;
+            $perPage = (int) $this->request->getGet('perPage') ?: 10;
+            $search = $this->request->getGet('search');
+
+            if ($search) {
+                $model->groupStart()
+                      ->like('voucher_no', $search)
+                      ->orLike('category', $search)
+                      ->orLike('description', $search)
+                      ->groupEnd();
+            }
+
+            $transactions = $model->orderBy('id', 'DESC')->paginate($perPage, 'default', $page);
+            $pager = $model->pager;
+
+            return $this->response->setJSON([
+                'success'      => true,
+                'transactions' => $transactions,
+                'summary'      => $this->buildSummary(new PettyCashModel()),
+                'pagination'   => [
+                    'page'       => $page,
+                    'perPage'    => $perPage,
+                    'total'      => $pager ? $pager->getTotal('default') : count($transactions),
+                    'totalPages' => $pager ? $pager->getPageCount('default') : 1
+                ]
+            ]);
+        }
+
         $transactions = $model->orderBy('id', 'DESC')->findAll();
 
         return $this->response->setJSON([
             'success'      => true,
             'transactions' => $transactions,
-            'summary'      => $this->buildSummary($model),
+            'summary'      => $this->buildSummary(new PettyCashModel()),
         ]);
     }
 
