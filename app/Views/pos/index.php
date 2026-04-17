@@ -86,6 +86,8 @@ const apiUrl = '<?= site_url('pos') ?>';
 const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
 const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'construction')) ?>';
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
+const siteAddress = '<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>';
+const siteLogo = '<?= esc((string) ($siteLogo ?? (setting('Site.siteLogo') ?? ''))) ?>';
 let state = { products: [], companies: [], customers: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];
@@ -142,6 +144,29 @@ function parseAmount(value) {
 
 function formatAmount(value) {
     return parseAmount(value).toFixed(2);
+}
+
+function getSiteLogoUrl() {
+    const normalized = String(siteLogo || '').trim();
+    if (!normalized) return '';
+    return `<?= rtrim(site_url('site/logo'), '/') ?>/${encodeURIComponent(normalized)}`;
+}
+
+function renderReceiptBranding(title, receiptDate, extraLines = []) {
+    const logoUrl = getSiteLogoUrl();
+    const addressLine = siteAddress ? `<p>${siteAddress}</p>` : '';
+    const details = extraLines.filter(Boolean).map(line => `<p>${line}</p>`).join('');
+
+    return `
+        <div class="center receipt-branding">
+            ${logoUrl ? `<img src="${logoUrl}" alt="Site logo" class="receipt-logo">` : ''}
+            <h2>${siteName}</h2>
+            ${addressLine}
+            <p>${title}</p>
+            <p>Date: ${receiptDate}</p>
+            ${details}
+        </div>
+    `;
 }
 
 function getPageSize(key) {
@@ -478,13 +503,12 @@ function printReportSection(type) {
             h2, h3, p { margin: 0 0 10px; }
             table { width: 100%; border-collapse: collapse; margin-top: 12px; }
             th, td { border: 1px solid #000; padding: 6px; text-align: left; vertical-align: top; }
+            .center { text-align: center; }
+            .receipt-logo { max-height: 70px; max-width: 180px; margin-bottom: 8px; object-fit: contain; }
         </style>
     </head>
     <body>
-        <h2>${siteName}</h2>
-        <h3>${title}</h3>
-        <p>Period: ${currentReportPeriod}</p>
-        <p>Printed: ${receiptDate}</p>
+        ${renderReceiptBranding(title, receiptDate, [`Period: ${currentReportPeriod}`, `Printed: ${receiptDate}`])}
         <table>
             <thead><tr><th>Date</th><th>Transactions</th><th>Parties</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
             <tbody>${rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('')}</tbody>
@@ -1467,14 +1491,11 @@ function generateReceiptHTML(data, type, date = null) {
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
             .total { font-weight: bold; }
+            .receipt-logo { max-height: 70px; max-width: 180px; margin-bottom: 8px; object-fit: contain; }
         </style>
     </head>
     <body>
-        <div class="center">
-            <h2>${siteName}</h2>
-            <p>${data.title}</p>
-            <p>Date: ${receiptDate}</p>
-        </div>
+        ${renderReceiptBranding(data.title, receiptDate)}
         <p>${data.partyLabel}: ${data.partyName}</p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
@@ -1586,13 +1607,15 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
             table { width: 100%; border-collapse: collapse; margin-top: 12px; }
             th, td { border: 1px solid #000; padding: 6px; text-align: left; }
             .totals { margin-top: 20px; font-weight: bold; text-align: right; }
+            .center { text-align: center; }
+            .receipt-logo { max-height: 70px; max-width: 180px; margin-bottom: 8px; object-fit: contain; }
         </style>
     </head>
     <body>
-        <h2>${siteName}</h2>
-        <h3>${title}</h3>
-        <p><strong>Name:</strong> ${entityName}</p>
-        <p><strong>Printed:</strong> ${new Date().toLocaleString()}</p>
+        ${renderReceiptBranding(title, new Date().toLocaleDateString(), [
+            `Name: ${entityName}`,
+            `Printed: ${new Date().toLocaleString()}`
+        ])}
         <table>
             <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Total</th><th>Paid</th><th>Balance</th></tr></thead>
             <tbody>${rows || '<tr><td colspan="6">No transactions found</td></tr>'}</tbody>
@@ -1903,14 +1926,11 @@ function generatePaymentReceiptHTML(data, date = null) {
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
             .total { font-weight: bold; }
+            .receipt-logo { max-height: 70px; max-width: 180px; margin-bottom: 8px; object-fit: contain; }
         </style>
     </head>
     <body>
-        <div class="center">
-            <h2>${siteName}</h2>
-            <p>Payment Receipt</p>
-            <p>Date: ${receiptDate}</p>
-        </div>
+        ${renderReceiptBranding('Payment Receipt', receiptDate)}
         <p>Customer: ${data.customer}</p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
@@ -1937,14 +1957,11 @@ function generatePurchasePaymentReceiptHTML(data, date = null) {
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
             .total { font-weight: bold; }
+            .receipt-logo { max-height: 70px; max-width: 180px; margin-bottom: 8px; object-fit: contain; }
         </style>
     </head>
     <body>
-        <div class="center">
-            <h2>${siteName}</h2>
-            <p>Purchase Payment Receipt</p>
-            <p>Date: ${receiptDate}</p>
-        </div>
+        ${renderReceiptBranding('Purchase Payment Receipt', receiptDate)}
         <p>Supplier: ${data.supplier}</p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>

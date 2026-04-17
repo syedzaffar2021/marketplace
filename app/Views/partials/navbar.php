@@ -1,16 +1,21 @@
 <?php $user = auth()->user(); ?>
+<?php $siteLogo = trim((string) (setting('Site.siteLogo') ?? '')); ?>
 
 <nav class="navbar navbar-top navbar-expand navbar-dark bg-primary border-bottom shadow-sm">
     <div class="container-fluid px-3 px-md-4">
 
-        <!-- Sidebar toggle (mobile) -->
-        <button class="navbar-toggler d-md-none me-2" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
+        <!-- Sidebar toggle -->
+        <button class="btn btn-outline-light btn-sm d-inline-flex align-items-center justify-content-center me-2" id="sidebarToggleBtn" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="fas fa-bars"></i>
         </button>
 
         <!-- Brand -->
-        <a class="navbar-brand fw-semibold d-flex align-items-center" href="<?= site_url('/') ?>">
-            <i class="fa fa-bolt me-2"></i>
+        <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="<?= site_url('/') ?>">
+            <?php if ($siteLogo !== ''): ?>
+                <span class="d-inline-flex d-md-none align-items-center">
+                    <img src="<?= esc(site_url('site/logo/' . rawurlencode($siteLogo))) ?>" alt="Site logo" class="rounded bg-white p-1" style="height: 32px; width: auto; max-width: 96px; object-fit: contain; display: block;">
+                </span>
+            <?php endif; ?>
             <?= esc(setting('Site.siteName') ?? 'CI4 Starter') ?>
         </a>
 
@@ -80,3 +85,63 @@
 
     </div>
 </nav>
+
+<style>
+@media (min-width: 768px) {
+    .navbar-top {
+        margin-left: 260px;
+        width: calc(100% - 260px);
+    }
+
+    body.desktop-sidebar-collapsed .navbar-top {
+        margin-left: 0;
+        width: 100%;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('sidebarToggleBtn');
+    const sidebar = document.getElementById('sidebarMenu');
+    if (!toggleBtn) return;
+
+    toggleBtn.addEventListener('click', function(event) {
+        if (!sidebar) return;
+
+        const isDesktop = window.innerWidth >= 768;
+
+        if (isDesktop) {
+            document.body.classList.toggle('desktop-sidebar-collapsed');
+            document.body.classList.remove('mobile-sidebar-open');
+            toggleBtn.setAttribute('aria-expanded', document.body.classList.contains('desktop-sidebar-collapsed') ? 'false' : 'true');
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        document.body.classList.toggle('mobile-sidebar-open');
+        toggleBtn.setAttribute('aria-expanded', document.body.classList.contains('mobile-sidebar-open') ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', function(event) {
+        if (window.innerWidth >= 768) return;
+        if (!document.body.classList.contains('mobile-sidebar-open')) return;
+        if (sidebar.contains(event.target) || toggleBtn.contains(event.target)) return;
+
+        document.body.classList.remove('mobile-sidebar-open');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    window.addEventListener('resize', function() {
+        if (window.innerWidth >= 768) {
+            document.body.classList.remove('mobile-sidebar-open');
+            toggleBtn.setAttribute('aria-expanded', document.body.classList.contains('desktop-sidebar-collapsed') ? 'false' : 'true');
+            return;
+        }
+
+        document.body.classList.remove('desktop-sidebar-collapsed');
+        toggleBtn.setAttribute('aria-expanded', document.body.classList.contains('mobile-sidebar-open') ? 'true' : 'false');
+    });
+});
+</script>

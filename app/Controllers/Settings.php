@@ -8,6 +8,37 @@ use CodeIgniter\I18n\Time;
 
 class Settings extends BaseController
 {
+    protected function storeSiteLogo(?string $currentLogo = null): ?string
+    {
+        $file = $this->request->getFile('siteLogo');
+
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return $currentLogo ?: null;
+        }
+
+        $mimeType = (string) $file->getMimeType();
+        if (! str_starts_with($mimeType, 'image/')) {
+            throw new \RuntimeException('Only image files are allowed for the site logo.');
+        }
+
+        $uploadPath = WRITEPATH . 'uploads/site';
+        if (! is_dir($uploadPath) && ! mkdir($uploadPath, 0775, true) && ! is_dir($uploadPath)) {
+            throw new \RuntimeException('Unable to create the site logo upload directory.');
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($uploadPath, $newName);
+
+        if ($currentLogo) {
+            $currentPath = $uploadPath . '/' . basename($currentLogo);
+            if (str_starts_with($currentPath, $uploadPath) && is_file($currentPath)) {
+                @unlink($currentPath);
+            }
+        }
+
+        return $newName;
+    }
+
     public function index()
     {
         $tzList = \DateTimeZone::listIdentifiers();
@@ -78,6 +109,7 @@ class Settings extends BaseController
 
         try {
             $siteName        = trim((string) $this->request->getPost('siteName'));
+            $siteAddress     = trim((string) $this->request->getPost('siteAddress'));
             $siteDescription = trim((string) $this->request->getPost('siteDescription'));
             $siteKeyWords    = trim((string) $this->request->getPost('siteKeyWords'));
             $posType         = trim((string) $this->request->getPost('posType'));
@@ -102,8 +134,12 @@ class Settings extends BaseController
                     ->setStatusCode(400);
             }
 
+            $siteLogo = $this->storeSiteLogo((string) (setting('Site.siteLogo') ?? ''));
+
             // Save settings
             $settings->set('Site.siteName', $siteName);
+            $settings->set('Site.siteAddress', $siteAddress);
+            $settings->set('Site.siteLogo', $siteLogo);
             $settings->set('Site.posType', $posType);
             $settings->set('Site.siteDescription', $siteDescription);
             $settings->set('Site.siteKeyWords', $siteKeyWords);
@@ -215,5 +251,22 @@ class Settings extends BaseController
         return $this->response
             ->setHeader('Content-Type', 'text/html; charset=UTF-8')
             ->setBody($html);
+    }
+
+    public function siteLogo(string $filename): ResponseInterface
+    {
+        $safeName = basename($filename);
+        $path = WRITEPATH . 'uploads/site/' . $safeName;
+
+        if ($safeName === '' || ! is_file($path)) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $mime = mime_content_type($path) ?: 'application/octet-stream';
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Cache-Control', 'public, max-age=86400')
+            ->setBody((string) file_get_contents($path));
     }
 }

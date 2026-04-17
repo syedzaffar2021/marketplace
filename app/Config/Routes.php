@@ -8,6 +8,7 @@ use CodeIgniter\Router\RouteCollection;
 
 $routes->get('/', 'Home::index', ['filter' => 'session']);
 $routes->get('assets/(:any)', 'AssetController::serve/$1');
+$routes->get('site/logo/(:segment)', 'Settings::siteLogo/$1');
 //$routes->get('assets/(.*)', 'AssetController::serve/$1');
 
 $routes->group('dashboard', ['filter' => 'session'], static function ($routes) {

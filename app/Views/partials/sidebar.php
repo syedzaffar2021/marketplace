@@ -2,6 +2,7 @@
 $menuService = service('menuService');
 $sidebarTree = $menuService->getSidebarTree();
 $currentUri  = trim(service('uri')->getPath(), '/');
+$siteLogo = trim((string) (setting('Site.siteLogo') ?? ''));
 
 if (!function_exists('can')) {
     function can(string $permission): bool
@@ -13,14 +14,21 @@ if (!function_exists('can')) {
 
 <!-- Volt Lite Sidebar -->
 <nav id="sidebarMenu"
-     class="sidebar bg-primary text-white collapse d-md-block"
+     class="sidebar bg-primary text-white"
      data-simplebar>
 
     <div class="sidebar-inner px-3 pt-3 pb-4">
 
         <!-- Header -->
         <div class="pb-3 mb-3 border-bottom border-primary">
-            <h5 class="mb-0 fw-semibold"><?= esc(setting('Site.siteName') ?? 'BSS Software') ?></h5>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <?php if ($siteLogo !== ''): ?>
+                    <span class="sidebar-brand-logo-wrap">
+                        <img src="<?= esc(site_url('site/logo/' . rawurlencode($siteLogo))) ?>" alt="Site logo" class="sidebar-brand-logo rounded bg-white p-1">
+                    </span>
+                <?php endif; ?>
+                <h5 class="mb-0 fw-semibold sidebar-brand-text"><?= esc(setting('Site.siteName') ?? 'BSS Software') ?></h5>
+            </div>
             <div class="text-white-50 small"><?= ucfirst(ENVIRONMENT) ?></div>
         </div>
 
@@ -148,5 +156,50 @@ if (!function_exists('can')) {
 }
 .sidebar .multi-level .nav-link.active {
     font-weight: 600;
+}
+.sidebar-brand-logo-wrap {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+}
+.sidebar-brand-logo {
+    display: block;
+    width: auto;
+    height: 42px;
+    max-width: 140px;
+    object-fit: contain;
+}
+.sidebar-brand-text {
+    min-width: 0;
+    word-break: break-word;
+}
+@media (max-width: 767.98px) {
+    #sidebarMenu {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(280px, 85vw);
+        z-index: 1035;
+        display: block !important;
+        overflow-y: auto;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease-in-out;
+        box-shadow: none;
+    }
+
+    body.mobile-sidebar-open #sidebarMenu {
+        transform: translateX(0);
+        box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+    }
+}
+@media (min-width: 768px) {
+    #sidebarMenu {
+        display: block !important;
+    }
+
+    body.desktop-sidebar-collapsed #sidebarMenu {
+        display: none !important;
+    }
 }
 </style>

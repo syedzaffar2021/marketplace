@@ -41,6 +41,18 @@
                                 </div>
 
                                 <div class="col-md-4">
+                                    <label class="form-label">Site Logo</label>
+                                    <input type="file" class="form-control form-control-sm" name="siteLogo" accept="image/*">
+                                    <div class="form-text">Shown in the top bar and on printed receipts.</div>
+                                    <?php $siteLogo = trim((string) (setting('Site.siteLogo') ?? '')); ?>
+                                    <?php if ($siteLogo !== ''): ?>
+                                    <div class="mt-2">
+                                        <img src="<?= esc(site_url('site/logo/' . rawurlencode($siteLogo))) ?>" alt="Site logo" style="max-height: 56px; max-width: 100%; object-fit: contain;">
+                                    </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="col-md-4">
                                     <label class="form-label">POS Type</label>
                                     <select class="form-select form-select-sm" name="posType">
                                         <option value="construction" <?= ($posType ?? 'construction') === 'construction' ? 'selected' : '' ?>>Construction</option>
@@ -69,10 +81,15 @@
 
                             <div class="row g-3 mt-1">
                                 <div class="col-md-6">
+                                    <label class="form-label">Site Address</label>
+                                    <textarea rows="2" class="form-control" name="siteAddress"><?= esc(setting('Site.siteAddress')) ?></textarea>
+                                    <div class="form-text">Printed on receipts below the site name.</div>
+                                </div>
+                                <div class="col-md-6">
                                     <label class="form-label">Site Description</label>
                                     <textarea rows="2" class="form-control" name="siteDescription"><?= esc(setting('Site.siteDescription')) ?></textarea>
                                 </div>
-                                <div class="col-md-6">
+                                <div class="col-md-12">
                                     <label class="form-label">Site Keywords</label>
                                     <textarea rows="2" class="form-control" name="siteKeyWords"><?= esc(setting('Site.siteKeyWords')) ?></textarea>
                                 </div>
