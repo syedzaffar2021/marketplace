@@ -1,21 +1,38 @@
+<?php
+
 namespace App\Controllers;
+
 use App\Models\PettyCashModel;
 
-class PettyCash extends BaseController {
-    
-    // List all transactions
-    public function index() {
+class PettyCash extends BaseController
+{
+    public function index()
+    {
         $model = new PettyCashModel();
         $data['transactions'] = $model->orderBy('id', 'DESC')->findAll();
+        $data['summary'] = $this->buildSummary($model);
+
         return view('petty_cash/index', $data);
     }
 
-    // Store the transaction and redirect to print
-    public function store() {
+    public function list()
+    {
         $model = new PettyCashModel();
-        
+        $transactions = $model->orderBy('id', 'DESC')->findAll();
+
+        return $this->response->setJSON([
+            'success'      => true,
+            'transactions' => $transactions,
+            'summary'      => $this->buildSummary($model),
+        ]);
+    }
+
+    public function store()
+    {
+        $model = new PettyCashModel();
+
         $data = [
-            'voucher_no'       => 'PC-' . time(), // Unique Voucher ID
+            'voucher_no'       => 'PC-' . time(),
             'transaction_date' => $this->request->getPost('date'),
             'description'      => $this->request->getPost('description'),
             'type'             => $this->request->getPost('type'),
@@ -25,19 +42,62 @@ class PettyCash extends BaseController {
 
         $id = $model->insert($data);
 
-        // Redirect directly to the print page for this specific ID
-        return redirect()->to(base_url("petty-cash/print/$id"));
-    }
-
-    // Dedicated Print View
-    public function print($id) {
-        $model = new PettyCashModel();
-        $data['item'] = $model->find($id);
-
-        if (!$data['item']) {
-            return redirect()->to('/petty-cash')->with('error', 'Record not found');
+        if (! $id) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Unable to save petty cash voucher.',
+                'errors'  => $model->errors(),
+            ]);
         }
 
-        return view('petty_cash/print_voucher', $data);
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Voucher saved successfully.',
+            'record'  => $model->find($id),
+        ]);
+    }
+
+    private function buildSummary(PettyCashModel $model): array
+    {
+        $today = date('Y-m-d');
+        $weekStart = date('Y-m-d', strtotime('monday this week'));
+        $weekEnd = date('Y-m-d', strtotime('sunday this week'));
+        $monthStart = date('Y-m-01');
+        $monthEnd = date('Y-m-t');
+        $yearStart = date('Y-01-01');
+        $yearEnd = date('Y-12-31');
+
+        $todayCashIn = $this->sumAmountForRange($model, $today, $today, 'credit');
+        $todayCashOut = $this->sumAmountForRange($model, $today, $today, 'debit');
+        $weekCashIn = $this->sumAmountForRange($model, $weekStart, $weekEnd, 'credit');
+        $weekCashOut = $this->sumAmountForRange($model, $weekStart, $weekEnd, 'debit');
+        $monthCashIn = $this->sumAmountForRange($model, $monthStart, $monthEnd, 'credit');
+        $monthCashOut = $this->sumAmountForRange($model, $monthStart, $monthEnd, 'debit');
+        $yearCashIn = $this->sumAmountForRange($model, $yearStart, $yearEnd, 'credit');
+        $yearCashOut = $this->sumAmountForRange($model, $yearStart, $yearEnd, 'debit');
+
+        return [
+            'today' => $today,
+            'cashInToday' => $todayCashIn,
+            'cashOutToday' => $todayCashOut,
+            'cashInThisWeek' => $weekCashIn,
+            'cashOutThisWeek' => $weekCashOut,
+            'cashInThisMonth' => $monthCashIn,
+            'cashOutThisMonth' => $monthCashOut,
+            'cashInThisYear' => $yearCashIn,
+            'cashOutThisYear' => $yearCashOut,
+            'balance' => (float) $model->getBalance(),
+        ];
+    }
+
+    private function sumAmountForRange(PettyCashModel $model, string $startDate, string $endDate, string $type): float
+    {
+        return (float) ($model->where('transaction_date >=', $startDate)
+            ->where('transaction_date <=', $endDate)
+            ->where('type', $type)
+            ->selectSum('amount')
+            ->get()
+            ->getRow()
+            ->amount ?? 0);
     }
 }

@@ -156,6 +156,12 @@ $routes->group('messages', ['filter' => 'session'], static function($routes) {
 
 });
 
+$routes->group('petty-cash', ['filter' => 'session'], static function ($routes) {
+    $routes->get('/', 'PettyCash::index');
+    $routes->get('list', 'PettyCash::list');
+    $routes->post('store', 'PettyCash::store');
+});
+
 $routes->group('bolt', ['filter' => 'accessguard:bolt.manage'], static function ($routes) {
     $routes->get('/', 'Bolt::index', ['filter' => 'accessguard:bolt.manage'], ['as' => 'bolt.index']);
     $routes->post('encrypt/(:segment)', 'Bolt::encrypt/$1', ['as' => 'bolt.encrypt']);

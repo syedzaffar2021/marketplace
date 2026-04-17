@@ -10,6 +10,52 @@ if (!function_exists('can')) {
         return function_exists('auth') && auth()->user()?->can($permission);
     }
 }
+
+if (! function_exists('insertPettyCashMenuBeforeReports')) {
+    function insertPettyCashMenuBeforeReports(array $sidebarTree): array
+    {
+        foreach ($sidebarTree as &$block) {
+            if (($block['category']['menu_category'] ?? null) !== 'Main') {
+                continue;
+            }
+
+            $menus = $block['menus'] ?? [];
+            $hasPettyCash = false;
+            $reportsIndex = null;
+
+            foreach ($menus as $index => $menu) {
+                if (($menu['route'] ?? null) === 'petty-cash') {
+                    $hasPettyCash = true;
+                }
+
+                if (($menu['route'] ?? null) === 'pos/report/today') {
+                    $reportsIndex = $index;
+                }
+            }
+
+            if ($hasPettyCash || $reportsIndex === null) {
+                continue;
+            }
+
+            array_splice($menus, $reportsIndex, 0, [[
+                'id'         => 'petty-cash-link',
+                'title'      => 'Petty Cash',
+                'icon'       => 'fas fa-wallet',
+                'route'      => 'petty-cash',
+                'permission' => null,
+                'children'   => [],
+            ]]);
+
+            $block['menus'] = $menus;
+        }
+
+        unset($block);
+
+        return $sidebarTree;
+    }
+}
+
+$sidebarTree = insertPettyCashMenuBeforeReports($sidebarTree);
 ?>
 
 <!-- Volt Lite Sidebar -->
