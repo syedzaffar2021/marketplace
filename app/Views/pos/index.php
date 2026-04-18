@@ -166,6 +166,29 @@ function formatAmount(value) {
     return parseAmount(value).toFixed(2);
 }
 
+function formatSiteDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    
+    const d = String(date.getDate()).padStart(2, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const Y = date.getFullYear();
+    const M_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const M = M_names[date.getMonth()];
+    const j = date.getDate();
+    
+    const fmt = (window.site && window.site.dateFormat) ? window.site.dateFormat : 'Y-m-d';
+    switch (fmt) {
+        case 'm/d/Y': return `${m}/${d}/${Y}`;
+        case 'd/m/Y': return `${d}/${m}/${Y}`;
+        case 'd-m-Y': return `${d}-${m}-${Y}`;
+        case 'M j, Y': return `${M} ${j}, ${Y}`;
+        case 'Y-m-d':
+        default: return `${d}-${m}-${Y}`;
+    }
+}
+
 function getSiteLogoUrl() {
     const normalized = String(siteLogo || '').trim();
     if (!normalized) return '';
@@ -183,7 +206,7 @@ function renderReceiptBranding(title, receiptDate, extraLines = []) {
             <h2>${siteName}</h2>
             ${addressLine}
             <p>${title}</p>
-            <p>Date: ${receiptDate}</p>
+            <p>Date: ${formatSiteDate(receiptDate)}</p>
             ${details}
         </div>
     `;
@@ -515,7 +538,7 @@ function printReportSection(type) {
 
     const rows = type === 'sale' ? currentReportData.salesRows : currentReportData.purchaseRows;
     const title = type === 'sale' ? 'Sales Report' : 'Purchase Report';
-    const receiptDate = new Date().toLocaleDateString();
+const receiptDate = formatSiteDate(new Date());
     const html = `
     <html>
     <head>
@@ -838,7 +861,7 @@ async function renderSale(type = 'sale') {
                                 <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'date')">Date ${getSortIcon('purchase_pending', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'company_name')">Company ${getSortIcon('purchase_pending', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'total')">Total ${getSortIcon('purchase_pending', 'total')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'paid')">Paid ${getSortIcon('purchase_pending', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'remaining')">Remaining ${getSortIcon('purchase_pending', 'remaining')}</th><th>Actions</th></tr></thead>
                                 <tbody>${advancePurchasesPage.data.map(tx => {
                                     const items = getTransactionItems(tx);
-                                    return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
+                                    return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
                                 }).join('') || '<tr><td colspan="7">No pending advance purchases</td></tr>'}</tbody>
                             </table>
                             ${buildPaginationHtml('purchase_pending', advancePurchasesPage.pagination, advancePurchasesPage.data.length, 'records')}
@@ -944,7 +967,7 @@ async function renderSale(type = 'sale') {
                             <tbody>${recentSalesPage.data.map(tx => {
                                 const items = getTransactionItems(tx);
                                 const deliveryInfo = tx.pre_booking ? `<span class="badge bg-info text-dark">Pre-Booking</span><br><small>${tx.delivery_date || 'N/A'}</small>` : 'N/A';
-                                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryInfo}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+                                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryInfo}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
                             }).join('') || '<tr><td colspan="8">No sales yet</td></tr>'}</tbody>
                         </table>
                         ${buildPaginationHtml('sale_recent', recentSalesPage.pagination, recentSalesPage.data.length, 'sales')}
@@ -1500,7 +1523,7 @@ function printSale(type) {
 }
 
 function generateReceiptHTML(data, type, date = null) {
-    const receiptDate = date ? new Date(date).toLocaleDateString() : new Date().toLocaleDateString();
+const receiptDate = formatSiteDate(date ? date : new Date());
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
 
     return `
@@ -1559,7 +1582,7 @@ async function showEntityHistory(type, id) {
 
         return `
             <tr>
-                <td>${new Date(tx.date).toLocaleDateString()}</td>
+                <td>${formatSiteDate(tx.date)}</td>
                 <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
                 <td>${getItemNames(getTransactionItems(tx))}</td>
                 <td>${formatAmount(tx.total)}</td>
@@ -1610,7 +1633,7 @@ async function showEntityHistory(type, id) {
 function printEntityHistory(type, id, transactions, entityName, title, totalPurchases, totalPaid) {
     const rows = transactions.map(tx => `
         <tr>
-            <td>${new Date(tx.date).toLocaleDateString()}</td>
+            <td>${formatSiteDate(tx.date)}</td>
             <td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td>
             <td>${getItemNames(getTransactionItems(tx))}</td>
             <td>${formatAmount(tx.total)}</td>
@@ -1634,7 +1657,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
         </style>
     </head>
     <body>
-        ${renderReceiptBranding(title, new Date().toLocaleDateString(), [
+${renderReceiptBranding(title, formatSiteDate(new Date()), [
             `Name: ${entityName}`,
             `Printed: ${new Date().toLocaleString()}`
         ])}
@@ -1716,7 +1739,7 @@ async function renderTransactions() {
                 const isSale = tx.type === 'sale';
                 const party = isSale ? (tx.customer_name || 'Walk-in') : (tx.company_name || 'N/A');
                 const deliveryInfo = tx.pre_booking ? `<small class="text-info">Booking: ${tx.delivery_date || 'N/A'}</small>` : '';
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}
@@ -1735,7 +1758,7 @@ async function renderPendingPayments() {
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
                     : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.customer_name || 'N/A'}</td><td>${tx.customer_mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || 'N/A'}</td><td>${tx.customer_mobile || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
             }).join('') || '<tr><td colspan="8">No pending payments</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('pending_payments', result.pagination, result.data.length, 'records')}
@@ -1785,7 +1808,7 @@ async function renderPendingPurchases() {
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
                     : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
-                return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('pending_purchases', pendingPurchasesPage.pagination, pendingPurchasesPage.data.length, 'records')}
@@ -1793,7 +1816,7 @@ async function renderPendingPurchases() {
         ${renderTableControls('purchase_receipts')}
         <table class="table table-sm">
             <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'date')">Date ${getSortIcon('purchase_receipts', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'company_name')">Supplier ${getSortIcon('purchase_receipts', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'paid')">Paid ${getSortIcon('purchase_receipts', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'remaining')">Remaining ${getSortIcon('purchase_receipts', 'remaining')}</th><th>Action</th></tr></thead>
-            <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
+            <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_receipts', paymentReceiptsPage.pagination, paymentReceiptsPage.data.length, 'receipts')}
         <div id="receivePurchaseModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:400px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
@@ -1937,7 +1960,7 @@ async function savePurchasePaymentReceipt() {
 }
 
 function generatePaymentReceiptHTML(data, date = null) {
-    const receiptDate = date ? new Date(date).toLocaleDateString() : new Date().toLocaleDateString();
+const receiptDate = formatSiteDate(date ? date : new Date());
     return `
     <html>
     <head>
@@ -1968,7 +1991,7 @@ function generatePaymentReceiptHTML(data, date = null) {
 }
 
 function generatePurchasePaymentReceiptHTML(data, date = null) {
-    const receiptDate = date ? new Date(date).toLocaleDateString() : new Date().toLocaleDateString();
+const receiptDate = formatSiteDate(date ? date : new Date());
     return `
     <html>
     <head>

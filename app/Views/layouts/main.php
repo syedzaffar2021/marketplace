@@ -93,7 +93,7 @@
     site.csrfHash = '<?= esc(csrf_hash()) ?>';
     site.userId = '<?= esc(auth()->user()->id ?? '') ?>';
     // Date format from Settings (PHP-style format string)
-    site.dateFormat = '<?= esc(setting('Site.dateFormat') ?? 'Y-m-d') ?>';
+    site.dateFormat = '<?= esc(setting('App.dateFormat') ?? 'Y-m-d') ?>';
     window.appIdleConfig = {
         timeoutMinutes: <?= esc(setting('Site.idleTimeoutMinutes') ?? 3) ?>,
         pingUrl: "<?= site_url('auth/ping') ?>",
