@@ -46,10 +46,15 @@ class Pos extends BaseController
         return [$page, $perPage];
     }
 
-    protected function paginatedResponse(BaseBuilder $builder, string $orderBy = 'id', string $direction = 'DESC'): object
+    protected function paginatedResponse(BaseBuilder $builder, string $defaultOrderBy = 'id', string $defaultDirection = 'DESC'): object
     {
         [$page, $perPage] = $this->getPaginationParams();
         $offset = ($page - 1) * $perPage;
+        
+        $orderBy = $this->request->getGet('sortBy') ?: $defaultOrderBy;
+        // Direction must be ASC or DESC
+        $direction = strtoupper((string) ($this->request->getGet('sortDir') ?: $defaultDirection)) === 'ASC' ? 'ASC' : 'DESC';
+
         $total = (clone $builder)->countAllResults();
         $rows = $builder
             ->orderBy($orderBy, $direction)
@@ -63,6 +68,8 @@ class Pos extends BaseController
                 'perPage' => $perPage,
                 'total' => $total,
                 'totalPages' => (int) ceil($total / $perPage),
+                'sortBy' => $orderBy,
+                'sortDir' => $direction,
             ],
         ]);
     }

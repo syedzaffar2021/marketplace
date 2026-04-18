@@ -184,7 +184,7 @@
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+                        <thead class="table-light" id="pettyCashThead">
                             <tr>
                                 <th>Voucher</th>
                                 <th>Date</th>
@@ -235,6 +235,45 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentPage = 1;
     let currentSearch = '';
     const perPage = 10;
+    
+    let currentSortCol = 'id';
+    let currentSortDir = 'DESC';
+
+    window.handlePettyCashSort = function(column) {
+        if (currentSortCol === column) {
+            currentSortDir = currentSortDir === 'ASC' ? 'DESC' : 'ASC';
+        } else {
+            currentSortCol = column;
+            currentSortDir = 'ASC';
+        }
+        currentPage = 1;
+        reloadTable();
+    };
+
+    window.getPettyCashSortIcon = function(column) {
+        if (currentSortCol !== column) {
+            return '<i class="fa fa-sort text-muted ms-1" style="font-size:0.8em"></i>';
+        }
+        return currentSortDir === 'ASC' 
+            ? '<i class="fa fa-sort-up ms-1"></i>' 
+            : '<i class="fa fa-sort-down ms-1"></i>';
+    };
+
+    function renderTableHeader() {
+        const thead = document.getElementById('pettyCashThead');
+        if (!thead) return;
+        thead.innerHTML = `
+            <tr>
+                <th style="cursor:pointer" onclick="handlePettyCashSort('voucher_no')">Voucher ${getPettyCashSortIcon('voucher_no')}</th>
+                <th style="cursor:pointer" onclick="handlePettyCashSort('transaction_date')">Date ${getPettyCashSortIcon('transaction_date')}</th>
+                <th style="cursor:pointer" onclick="handlePettyCashSort('type')">Type ${getPettyCashSortIcon('type')}</th>
+                <th style="cursor:pointer" onclick="handlePettyCashSort('category')">Category ${getPettyCashSortIcon('category')}</th>
+                <th class="text-end" style="cursor:pointer" onclick="handlePettyCashSort('amount')">Amount ${getPettyCashSortIcon('amount')}</th>
+                <th style="cursor:pointer" onclick="handlePettyCashSort('description')">Description ${getPettyCashSortIcon('description')}</th>
+                <th class="text-end">Action</th>
+            </tr>
+        `;
+    }
 
     const searchInput = document.getElementById('pettyCashSearch');
     if (searchInput) {
@@ -402,10 +441,13 @@ document.addEventListener('DOMContentLoaded', function () {
     };
 
     async function reloadTable() {
+        renderTableHeader();
         const url = new URL(listUrl, window.location.origin);
         url.searchParams.append('paginate', '1');
         url.searchParams.append('page', currentPage);
         url.searchParams.append('perPage', perPage);
+        url.searchParams.append('sortBy', currentSortCol);
+        url.searchParams.append('sortDir', currentSortDir);
         if (currentSearch) {
             url.searchParams.append('search', currentSearch);
         }

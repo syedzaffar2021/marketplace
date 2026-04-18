@@ -24,6 +24,9 @@ class PettyCash extends BaseController
             $page = (int) $this->request->getGet('page') ?: 1;
             $perPage = (int) $this->request->getGet('perPage') ?: 10;
             $search = $this->request->getGet('search');
+            
+            $sortBy = $this->request->getGet('sortBy') ?: 'id';
+            $sortDir = strtoupper((string) ($this->request->getGet('sortDir') ?: 'DESC')) === 'ASC' ? 'ASC' : 'DESC';
 
             if ($search) {
                 $model->groupStart()
@@ -33,7 +36,7 @@ class PettyCash extends BaseController
                       ->groupEnd();
             }
 
-            $transactions = $model->orderBy('id', 'DESC')->paginate($perPage, 'default', $page);
+            $transactions = $model->orderBy($sortBy, $sortDir)->paginate($perPage, 'default', $page);
             $pager = $model->pager;
 
             return $this->response->setJSON([
@@ -44,7 +47,9 @@ class PettyCash extends BaseController
                     'page'       => $page,
                     'perPage'    => $perPage,
                     'total'      => $pager ? $pager->getTotal('default') : count($transactions),
-                    'totalPages' => $pager ? $pager->getPageCount('default') : 1
+                    'totalPages' => $pager ? $pager->getPageCount('default') : 1,
+                    'sortBy'     => $sortBy,
+                    'sortDir'    => $sortDir,
                 ]
             ]);
         }

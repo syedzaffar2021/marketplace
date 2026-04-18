@@ -86,7 +86,7 @@ const apiUrl = '<?= site_url('pos') ?>';
 const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
 const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'construction')) ?>';
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
-const siteAddress = '<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>';
+const siteAddress = `<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>`;
 const siteLogo = '<?= esc((string) ($siteLogo ?? (setting('Site.siteLogo') ?? ''))) ?>';
 let state = { products: [], companies: [], customers: [], transactions: [] };
 let saleCart = [];
@@ -104,11 +104,31 @@ const pageSizeMap = {
 };
 const paginationState = {};
 const searchState = {};
+const sortState = {};
 let _focusedSearchId = null;
 let _focusedSearchCaret = 0;
 let currentEditProductId = null;
 let currentEditCompanyId = null;
 let currentEditCustomerId = null;
+
+function handleSort(key, column) {
+    if (!sortState[key]) {
+        sortState[key] = { column: column, direction: 'ASC' };
+    } else if (sortState[key].column === column) {
+        sortState[key].direction = sortState[key].direction === 'ASC' ? 'DESC' : 'ASC';
+    } else {
+        sortState[key] = { column: column, direction: 'ASC' };
+    }
+    paginationState[key] = 1;
+    renderCurrentPanel();
+}
+
+function getSortIcon(key, column) {
+    if (!sortState[key] || sortState[key].column !== column) {
+        return '<i class="fa fa-sort text-muted ms-1" style="font-size:0.8em"></i>';
+    }
+    return sortState[key].direction === 'ASC' ? '<i class="fa fa-sort-up ms-1"></i>' : '<i class="fa fa-sort-down ms-1"></i>';
+}
 
 function handleTableSearch(event, key) {
     searchState[key] = (event.target.value || '').toLowerCase();
@@ -195,9 +215,11 @@ async function fetchServerPage(endpoint, key) {
     const qs = encodeURIComponent(searchState[key] || '');
     const page = paginationState[key] || 1;
     const perPage = getPageSize(key);
+    const sortBy = sortState[key] ? sortState[key].column : (endpoint.includes('transactions') ? 'date' : 'id');
+    const sortDir = sortState[key] ? sortState[key].direction : 'DESC';
     
     const separator = endpoint.includes('?') ? '&' : '?';
-    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}`;
+    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}`;
     
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const result = await resp.json();
@@ -633,7 +655,7 @@ async function renderProducts() {
                 <h5>Products</h5>
                 ${renderTableControls('products')}
                 <table class="table table-sm">
-                    <thead><tr><th>ID</th>${showBarcodeImage ? '<th>Barcode</th>' : ''}<th>Name</th><th>Category</th><th>Stock</th><th>Sale Rate</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
                     <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
@@ -676,7 +698,7 @@ async function renderCompanies() {
                 <h5>Supplier List</h5>
                 ${renderTableControls('companies')}
                 <table class="table table-sm">
-                    <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Total Purchase</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('companies', 'id')">ID ${getSortIcon('companies', 'id')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'name')">Name ${getSortIcon('companies', 'name')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'contact')">Contact ${getSortIcon('companies', 'contact')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_purchases')">Total Purchase ${getSortIcon('companies', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_paid')">Paid ${getSortIcon('companies', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'balance')">Balance ${getSortIcon('companies', 'balance')}</th><th>Action</th></tr></thead>
                     <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="7">No suppliers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('companies', result.pagination, result.data.length, 'suppliers')}
@@ -701,7 +723,7 @@ async function renderCustomers() {
                 <h5>Customer List</h5>
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
-                    <thead><tr><th>Name</th><th>Mobile</th><th>Total</th><th>Paid</th><th>Balance</th><th>Action</th></tr></thead>
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
                     <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
@@ -813,7 +835,7 @@ async function renderSale(type = 'sale') {
                             <h6>Pending Advance Purchases</h6>
                             ${renderTableControls('purchase_pending')}
                             <table class="table table-sm">
-                                <thead><tr><th>Date</th><th>Company</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+                                <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'date')">Date ${getSortIcon('purchase_pending', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'company_name')">Company ${getSortIcon('purchase_pending', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'total')">Total ${getSortIcon('purchase_pending', 'total')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'paid')">Paid ${getSortIcon('purchase_pending', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_pending', 'remaining')">Remaining ${getSortIcon('purchase_pending', 'remaining')}</th><th>Actions</th></tr></thead>
                                 <tbody>${advancePurchasesPage.data.map(tx => {
                                     const items = getTransactionItems(tx);
                                     return `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
@@ -918,7 +940,7 @@ async function renderSale(type = 'sale') {
                         <h6>Recent Sales</h6>
                         ${renderTableControls('sale_recent')}
                         <table class="table table-sm">
-                            <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Delivery</th><th>Actions</th></tr></thead>
+                            <thead><tr><th style="cursor:pointer" onclick="handleSort('sale_recent', 'date')">Date ${getSortIcon('sale_recent', 'date')}</th><th style="cursor:pointer" onclick="handleSort('sale_recent', 'customer_name')">Customer ${getSortIcon('sale_recent', 'customer_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('sale_recent', 'total')">Total ${getSortIcon('sale_recent', 'total')}</th><th style="cursor:pointer" onclick="handleSort('sale_recent', 'paid')">Paid ${getSortIcon('sale_recent', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('sale_recent', 'remaining')">Remaining ${getSortIcon('sale_recent', 'remaining')}</th><th>Delivery</th><th>Actions</th></tr></thead>
                             <tbody>${recentSalesPage.data.map(tx => {
                                 const items = getTransactionItems(tx);
                                 const deliveryInfo = tx.pre_booking ? `<span class="badge bg-info text-dark">Pre-Booking</span><br><small>${tx.delivery_date || 'N/A'}</small>` : 'N/A';
@@ -1689,7 +1711,7 @@ async function renderTransactions() {
     document.getElementById('posContent').innerHTML = `
         ${renderTableControls('transactions')}
         <table id="transactionsTable" class="table table-sm">
-            <thead><tr><th>Date</th><th>Customer/Supplier</th><th>Type</th><th>Items</th><th>Qty</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
+            <thead><tr><th style="cursor:pointer" onclick="handleSort('transactions', 'date')">Date ${getSortIcon('transactions', 'date')}</th><th>Customer/Supplier</th><th style="cursor:pointer" onclick="handleSort('transactions', 'type')">Type ${getSortIcon('transactions', 'type')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('transactions', 'quantity')">Qty ${getSortIcon('transactions', 'quantity')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'total')">Total ${getSortIcon('transactions', 'total')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'paid')">Paid ${getSortIcon('transactions', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'remaining')">Remaining ${getSortIcon('transactions', 'remaining')}</th><th>Action</th></tr></thead>
             <tbody>${result.data.map(tx => {
                 const isSale = tx.type === 'sale';
                 const party = isSale ? (tx.customer_name || 'Walk-in') : (tx.company_name || 'N/A');
@@ -1708,7 +1730,7 @@ async function renderPendingPayments() {
         <h5>Pending Payments</h5>
         ${renderTableControls('pending_payments')}
         <table class="table table-sm">
-            <thead><tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+            <thead><tr><th style="cursor:pointer" onclick="handleSort('pending_payments', 'date')">Date ${getSortIcon('pending_payments', 'date')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'customer_name')">Customer ${getSortIcon('pending_payments', 'customer_name')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'customer_mobile')">Mobile ${getSortIcon('pending_payments', 'customer_mobile')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'total')">Total ${getSortIcon('pending_payments', 'total')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'paid')">Paid ${getSortIcon('pending_payments', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'remaining')">Remaining ${getSortIcon('pending_payments', 'remaining')}</th><th>Actions</th></tr></thead>
             <tbody>${result.data.map(tx => {
                 const payButton = parseAmount(tx.remaining) > 0
                     ? `<button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
@@ -1757,7 +1779,7 @@ async function renderPendingPurchases() {
         <h5>Pending Purchases</h5>
         ${renderTableControls('pending_purchases')}
         <table class="table table-sm">
-            <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Actions</th></tr></thead>
+            <thead><tr><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'date')">Date ${getSortIcon('pending_purchases', 'date')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'company_name')">Supplier ${getSortIcon('pending_purchases', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'total')">Total ${getSortIcon('pending_purchases', 'total')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'paid')">Paid ${getSortIcon('pending_purchases', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'remaining')">Remaining ${getSortIcon('pending_purchases', 'remaining')}</th><th>Actions</th></tr></thead>
             <tbody>${pendingPurchasesPage.data.map(tx => {
                 const companyName = tx.company_name || getCompany(tx.company_id)?.name;
                 const payButton = parseAmount(tx.remaining) > 0
@@ -1770,7 +1792,7 @@ async function renderPendingPurchases() {
         <h5 class="mt-4">Purchase Payment Receipts</h5>
         ${renderTableControls('purchase_receipts')}
         <table class="table table-sm">
-            <thead><tr><th>Date</th><th>Supplier</th><th>Items</th><th>Paid</th><th>Remaining</th><th>Action</th></tr></thead>
+            <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'date')">Date ${getSortIcon('purchase_receipts', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'company_name')">Supplier ${getSortIcon('purchase_receipts', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'paid')">Paid ${getSortIcon('purchase_receipts', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'remaining')">Remaining ${getSortIcon('purchase_receipts', 'remaining')}</th><th>Action</th></tr></thead>
             <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${new Date(tx.date).toLocaleDateString()}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_receipts', paymentReceiptsPage.pagination, paymentReceiptsPage.data.length, 'receipts')}
