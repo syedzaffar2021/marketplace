@@ -120,7 +120,7 @@ function handleSort(key, column) {
         sortState[key] = { column: column, direction: 'ASC' };
     }
     paginationState[key] = 1;
-    renderCurrentPanel();
+    renderCurrentPanel(true);
 }
 
 function getSortIcon(key, column) {
@@ -130,19 +130,26 @@ function getSortIcon(key, column) {
     return sortState[key].direction === 'ASC' ? '<i class="fa fa-sort-up ms-1"></i>' : '<i class="fa fa-sort-down ms-1"></i>';
 }
 
+let tableSearchTimeout = null;
 function handleTableSearch(event, key) {
-    searchState[key] = (event.target.value || '').toLowerCase();
+    searchState[key] = (event.target.value || '');
     _focusedSearchId = event.target.id;
     _focusedSearchCaret = event.target.selectionStart;
     paginationState[key] = 1;
-    renderCurrentPanel();
     
-    // restore focus
-    const el = document.getElementById(_focusedSearchId);
-    if (el) {
-        el.focus();
-        el.setSelectionRange(_focusedSearchCaret, _focusedSearchCaret);
+    if (tableSearchTimeout) {
+        clearTimeout(tableSearchTimeout);
     }
+    
+    tableSearchTimeout = setTimeout(async () => {
+        await renderCurrentPanel(true);
+        // restore focus
+        const el = document.getElementById(_focusedSearchId);
+        if (el) {
+            el.focus();
+            el.setSelectionRange(_focusedSearchCaret, _focusedSearchCaret);
+        }
+    }, 400);
 }
 
 function renderTableControls(key) {
@@ -206,7 +213,7 @@ function renderReceiptBranding(title, receiptDate, extraLines = []) {
             <h2>${siteName}</h2>
             ${addressLine}
             <p>${title}</p>
-            <p>Date: ${formatSiteDate(receiptDate)}</p>
+            <p>Date: ${receiptDate}</p>
             ${details}
         </div>
     `;
@@ -263,7 +270,7 @@ async function fetchServerPage(endpoint, key) {
 
 function setTablePage(key, page) {
     paginationState[key] = Math.max(1, parseInt(page, 10) || 1);
-    renderCurrentPanel();
+    renderCurrentPanel(true);
 }
 
 function getProduct(productId) {
@@ -2352,8 +2359,10 @@ async function init() {
     renderCurrentPanel();
 }
 
-async function renderCurrentPanel() {
-    document.getElementById('posContent').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+async function renderCurrentPanel(preserveContent = false) {
+    if (!preserveContent) {
+        document.getElementById('posContent').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+    }
     
     const activeMap = {
         dashboard: 'navDashboard',
@@ -2369,16 +2378,16 @@ async function renderCurrentPanel() {
     };
 
     switch (currentPanel) {
-        case 'products': renderProducts(); break;
-        case 'companies': renderCompanies(); break;
-        case 'customers': renderCustomers(); break;
-        case 'sale': renderSale('sale'); break;
-        case 'purchase': renderSale('purchase'); break;
-        case 'transactions': renderTransactions(); break;
-        case 'pending-payments': renderPendingPayments(); break;
-        case 'pending-purchases': renderPendingPurchases(); break;
-        case 'report': renderReports(); break;
-        default: renderDashboard();
+        case 'products': await renderProducts(); break;
+        case 'companies': await renderCompanies(); break;
+        case 'customers': await renderCustomers(); break;
+        case 'sale': await renderSale('sale'); break;
+        case 'purchase': await renderSale('purchase'); break;
+        case 'transactions': await renderTransactions(); break;
+        case 'pending-payments': await renderPendingPayments(); break;
+        case 'pending-purchases': await renderPendingPurchases(); break;
+        case 'report': await renderReports(); break;
+        default: await renderDashboard();
     }
 
     const activeId = activeMap[currentPanel] || 'navDashboard';

@@ -277,10 +277,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const searchInput = document.getElementById('pettyCashSearch');
     if (searchInput) {
+        let pettyCashSearchTimeout = null;
         searchInput.addEventListener('input', function (e) {
             currentSearch = e.target.value;
             currentPage = 1;
-            reloadTable();
+            if (pettyCashSearchTimeout) clearTimeout(pettyCashSearchTimeout);
+            pettyCashSearchTimeout = setTimeout(() => {
+                reloadTable();
+            }, 400);
         });
     }
 
