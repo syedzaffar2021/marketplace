@@ -34,6 +34,9 @@ class IdleController extends BaseController
         // You can change this route if your login URI is different
         $loginUrl = site_url('login'); 
 
+        // redirect to login page with a message (handled client-side)
+        return redirect()->to(site_url('auth/login'));
+        
         return $this->response->setJSON([
             'success'  => true,
             'redirect' => $loginUrl,

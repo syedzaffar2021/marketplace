@@ -2131,8 +2131,8 @@ function renderReportArea() {
             <div class="col-md-4"><div class="alert alert-warning">Payments Received: Rs ${formatAmount(totalPayments)}</div></div>
         </div>
         <div class="row mb-4">
-            <div class="col-md-6">
-                <div class="card">
+            <div class="col-md-12">
+                <div class="card  mb-5">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <h5 class="mb-0">Sales Report</h5>
@@ -2150,7 +2150,8 @@ function renderReportArea() {
                     </div>
                 </div>
             </div>
-            <div class="col-md-6">
+            
+            <div class="col-md-12">
                 <div class="card">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
