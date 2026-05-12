@@ -39,6 +39,9 @@ class UserService
     /** List users + their assigned group aliases. */
     public function getUsers(): array
     {
+        $tenantId = $this->currentTenantId();
+        $tenantUserIds = $tenantId !== null ? $this->getTenantUserIds($tenantId) : null;
+
         $users = $this->users
             ->orderBy('id', 'ASC')
             ->findAll(); // returns array of \CodeIgniter\Shield\Entities\User
@@ -47,6 +50,10 @@ class UserService
 
         $rows = [];
         foreach ($users as $user) {
+            if (is_array($tenantUserIds) && ! in_array((int) $user->id, $tenantUserIds, true)) {
+                continue;
+            }
+
             // Shield entities: use properties directly
             $rows[] = [
                 'id'         => (int) $user->id,
@@ -121,6 +128,7 @@ class UserService
 
         $id   = (int) $this->users->getInsertID();
         $user = $this->users->find($id);
+        $this->assignUserToCurrentTenant($id, true);
 
         // Assign groups (if allowed & provided)
         if (! empty($data['groups']) && is_array($data['groups'])) {
@@ -146,6 +154,8 @@ class UserService
         if (! $user instanceof User) {
             throw new RuntimeException('User not found.');
         }
+
+        $this->assertUserInCurrentTenant((int) $user->id);
 
         $originalUsername = $user->username ?? ('User #' . $user->id);
 
@@ -199,6 +209,7 @@ class UserService
     public function deleteUser(int $id): bool
     {
         $user = $this->users->find($id);
+        $this->assertUserInCurrentTenant($id);
         $username = $user instanceof User ? ($user->username ?? ('User #' . $id)) : ('User #' . $id);
         $ok = (bool) $this->users->delete($id);
 
@@ -219,6 +230,7 @@ class UserService
     public function setUserGroups(int $userId, array $aliases): bool
     {
         $user = $this->users->find($userId);
+        $this->assertUserInCurrentTenant($userId);
         $valid = array_column($this->getConfigGroups(), 'alias');
         $aliases = array_values(array_unique(array_intersect($aliases, $valid)));
 
@@ -259,6 +271,8 @@ class UserService
         if (! $user) {
             throw new \RuntimeException("User not found.");
         }
+
+        $this->assertUserInCurrentTenant($userId);
 
         // Load all valid groups from Config\AuthGroups
         $config = config('AuthGroups');
@@ -382,5 +396,64 @@ class UserService
         if (in_array('developer', $groups)) return 70;
 
         return 10; // normal users
+    }
+
+    protected function currentTenantId(): ?int
+    {
+        return service('tenantContext')->id();
+    }
+
+    protected function getTenantUserIds(int $tenantId): array
+    {
+        $rows = $this->db->table('user_tenants')
+            ->select('user_id')
+            ->where('tenant_id', $tenantId)
+            ->get()
+            ->getResultArray();
+
+        return array_map(static fn (array $row): int => (int) $row['user_id'], $rows);
+    }
+
+    protected function assignUserToCurrentTenant(int $userId, bool $owner = false): void
+    {
+        $tenantId = $this->currentTenantId();
+
+        if ($tenantId === null || ! $this->db->tableExists('user_tenants')) {
+            return;
+        }
+
+        $exists = $this->db->table('user_tenants')
+            ->where('user_id', $userId)
+            ->where('tenant_id', $tenantId)
+            ->countAllResults() > 0;
+
+        if ($exists) {
+            return;
+        }
+
+        $this->db->table('user_tenants')->insert([
+            'user_id'    => $userId,
+            'tenant_id'  => $tenantId,
+            'is_owner'   => $owner ? 1 : 0,
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    protected function assertUserInCurrentTenant(int $userId): void
+    {
+        $tenantId = $this->currentTenantId();
+
+        if ($tenantId === null || ! $this->db->tableExists('user_tenants')) {
+            return;
+        }
+
+        $exists = $this->db->table('user_tenants')
+            ->where('user_id', $userId)
+            ->where('tenant_id', $tenantId)
+            ->countAllResults() > 0;
+
+        if (! $exists) {
+            throw new RuntimeException('User not found in the current tenant.');
+        }
     }
 }

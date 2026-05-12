@@ -18,6 +18,8 @@ $routes->group('dashboard', ['filter' => 'session'], static function ($routes) {
 
 $routes->get('construction-pos', 'ConstructionPos::index', ['filter' => 'session']);
 
+$routes->post('tenants/switch', 'Tenants::switch', ['filter' => 'session', 'as' => 'tenants.switch']);
+
 $routes->group('pos', [], static function ($routes) {
     // NOTE: No session filter so API-like calls (such as direct curl) work instantly.
     // Keep this in development if you are testing with cookie auth or non-auth clients.
@@ -96,6 +98,12 @@ $routes->group('menu-management', ['filter' => 'accessguard:menu-management.view
 
 $routes->group('settings', ['filter' => 'session'], static function ($routes) {
     $routes->get('/', 'Settings::index');
+    $routes->get('tenants', 'Tenants::index', ['filter' => 'accessguard:tenants.view', 'as' => 'tenants.index']);
+    $routes->get('tenants/create', 'Tenants::create', ['filter' => 'accessguard:tenants.create', 'as' => 'tenants.create']);
+    $routes->get('tenants/edit/(:num)', 'Tenants::edit/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.edit']);
+    $routes->post('tenants', 'Tenants::store', ['filter' => 'accessguard:tenants.create', 'as' => 'tenants.store']);
+    $routes->post('tenants/update/(:num)', 'Tenants::update/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.update']);
+    $routes->post('tenants/toggle/(:num)', 'Tenants::toggleStatus/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.toggle']);
     $routes->post('save-general', 'Settings::saveGeneral');
     $routes->post('save-company', 'Settings::saveCompany');
     $routes->get('php-info', 'Settings::phpInfo');

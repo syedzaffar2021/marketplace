@@ -1,5 +1,10 @@
 <?php $user = auth()->user(); ?>
 <?php $siteLogo = trim((string) (setting('Site.siteLogo') ?? '')); ?>
+<?php
+$tenantContext = service('tenantContext');
+$currentTenant = $tenantContext->tenant();
+$availableTenants = $tenantContext->availableTenants();
+?>
 
 <nav class="navbar navbar-top navbar-expand navbar-dark bg-primary border-bottom shadow-sm">
     <div class="container-fluid px-3 px-md-4">
@@ -26,6 +31,34 @@
             <div class="d-none d-md-flex align-items-center me-3">
                 <?= $this->renderSection('navbarActions') ?>
             </div>
+
+            <?php if ($currentTenant && count($availableTenants) > 1): ?>
+                <div class="dropdown me-3">
+                    <button class="btn btn-outline-light text-secondary btn-sm d-flex align-items-center"
+                            id="navbarTenantDropdown"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false">
+                        <i class="fas fa-building me-2"></i>
+                        <span class="d-none d-lg-inline"><?= esc($currentTenant['name']) ?></span>
+                        <i class="fas fa-chevron-down ms-1 small d-none d-lg-inline"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end mt-2 shadow-sm" aria-labelledby="navbarTenantDropdown">
+                        <?php foreach ($availableTenants as $tenant): ?>
+                            <form action="<?= site_url('tenants/switch') ?>" method="post" class="m-0">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="tenant_id" value="<?= esc($tenant['id']) ?>">
+                                <button type="submit" class="dropdown-item<?= (int) $tenant['id'] === (int) $currentTenant['id'] ? ' active' : '' ?>">
+                                    <?= esc($tenant['name']) ?>
+                                </button>
+                            </form>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php elseif ($currentTenant): ?>
+                <span class="badge bg-white text-primary me-3 d-none d-lg-inline-flex align-items-center">
+                    <i class="fas fa-building me-2"></i><?= esc($currentTenant['name']) ?>
+                </span>
+            <?php endif; ?>
 
             <!-- Messages Dropdown -->
             <div class="dropdown me-3">

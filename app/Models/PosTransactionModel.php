@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
-
-class PosTransactionModel extends Model
+class PosTransactionModel extends TenantAwareModel
 {
     protected $table = 'pos_transactions';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'pre_booking', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
+        'tenant_id', 'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'pre_booking', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
     ];
     protected $useTimestamps = true;
     protected $returnType = 'array';

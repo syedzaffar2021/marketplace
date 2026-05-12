@@ -13,6 +13,7 @@ use CodeIgniter\Filters\PageCache;
 use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
 use \App\Filters\AccessGuardFilter;
+use App\Filters\TenantFilter;
 
 class Filters extends BaseFilters
 {
@@ -36,6 +37,7 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
         'accessguard'   => AccessGuardFilter::class,
+        'tenant'        => TenantFilter::class,
     ];
 
     /**
@@ -77,6 +79,7 @@ class Filters extends BaseFilters
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',
+            'tenant' => ['except' => ['assets/*', 'site/logo/*']],
         ],
         'after' => [
             // 'honeypot',

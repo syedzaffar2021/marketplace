@@ -90,6 +90,10 @@ class AuthGroups extends ShieldAuthGroups
         'settings.edit'         => 'Can edit existing non-admin users',
         'settings.delete'       => 'Can delete existing non-admin users',
 
+        'tenants.view'          => 'Can view tenants',
+        'tenants.create'        => 'Can create tenants',
+        'tenants.edit'          => 'Can edit tenants',
+
         'menu-management.view'  => 'Can manage menus',
         'menu-management.create'=> 'Can create new non-admin users',
         'menu-management.edit'  => 'Can edit existing non-admin users',
@@ -119,6 +123,7 @@ class AuthGroups extends ShieldAuthGroups
             'groups.*',
             'users.*',
             'settings.*',
+            'tenants.*',
             'menu-management.*',
             'activity-log.view',
             'messages.*',
@@ -127,6 +132,7 @@ class AuthGroups extends ShieldAuthGroups
         ],
         'admin' => [
             'admin.access',
+            'tenants.*',
             'users.create',
             'users.edit',
             'users.delete',

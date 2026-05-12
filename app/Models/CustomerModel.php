@@ -2,13 +2,11 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
-
-class CustomerModel extends Model
+class CustomerModel extends TenantAwareModel
 {
     protected $table = 'customers';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['name', 'mobile', 'total_purchases', 'total_paid', 'balance', 'created_at', 'updated_at'];
+    protected $allowedFields = ['tenant_id', 'name', 'mobile', 'total_purchases', 'total_paid', 'balance', 'created_at', 'updated_at'];
     protected $useTimestamps = true;
     protected $returnType = 'array';
 

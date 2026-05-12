@@ -2,15 +2,14 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
-
-class UserDetailsModel extends Model
+class UserDetailsModel extends TenantAwareModel
 {
     protected $table            = 'user_details';
     protected $primaryKey       = 'id';
     protected $returnType       = 'object';
     protected $useSoftDeletes   = false;
     protected $allowedFields    = [
+        'tenant_id',
         'user_id',
         'firstname',
         'middlename',

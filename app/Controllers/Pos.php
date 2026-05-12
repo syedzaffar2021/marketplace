@@ -74,6 +74,18 @@ class Pos extends BaseController
         ]);
     }
 
+    protected function tenantId(): ?int
+    {
+        return service('tenantContext')->id();
+    }
+
+    protected function tenantSql(string $alias): string
+    {
+        $tenantId = $this->tenantId();
+
+        return $tenantId === null ? '1=1' : $alias . '.tenant_id = ' . (int) $tenantId;
+    }
+
     protected function describeTransactionParty(?int $customerId, ?int $companyId): string
     {
         if (! empty($customerId)) {
@@ -329,7 +341,7 @@ class Pos extends BaseController
         $safeName = basename((string) $filename);
         $path = WRITEPATH . 'uploads/pos-products/' . $safeName;
 
-        if ($safeName === '' || ! is_file($path)) {
+        if ($safeName === '' || ! is_file($path) || ! $this->productModel->where('image', $safeName)->first()) {
             throw PageNotFoundException::forPageNotFound();
         }
 
@@ -368,8 +380,8 @@ class Pos extends BaseController
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
-        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND pos_transactions.type IN ('purchase', 'advance_purchase'))";
-        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND pos_transactions.type IN ('purchase', 'advance_purchase', 'advance_payment'))";
+        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('purchase', 'advance_purchase'))";
+        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('purchase', 'advance_purchase', 'advance_payment'))";
         $select = "companies.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
@@ -422,8 +434,8 @@ class Pos extends BaseController
                 return $this->response->setJSON(['success' => true, 'id' => $id]);
             }
         }
-        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND pos_transactions.type = 'sale')";
-        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND pos_transactions.type IN ('sale', 'payment_received'))";
+        $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type = 'sale')";
+        $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('sale', 'payment_received'))";
         $select = "customers.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
@@ -628,13 +640,13 @@ class Pos extends BaseController
             return $this->response->setJSON(['success' => true]);
         }
 
-        $subquery = "(SELECT COALESCE(SUM(p2.paid), 0) FROM pos_transactions p2 WHERE p2.prev_transaction_id = pos_transactions.id)";
+        $subquery = "(SELECT COALESCE(SUM(p2.paid), 0) FROM pos_transactions p2 WHERE p2.prev_transaction_id = pos_transactions.id AND {$this->tenantSql('p2')})";
         $select = "pos_transactions.*, customers.name as customer_name, customers.mobile as customer_mobile, companies.name as company_name, companies.contact as company_contact, (pos_transactions.total - (pos_transactions.paid + $subquery)) as remaining";
 
 
         $subquery = "(SELECT COALESCE(SUM(p2.paid), 0) 
               FROM pos_transactions p2 
-              WHERE p2.prev_transaction_id = parent.id)";
+              WHERE p2.prev_transaction_id = parent.id AND {$this->tenantSql('p2')})";
 
         $select = "pos_transactions.*, 
                 customers.name as customer_name, 
@@ -645,9 +657,9 @@ class Pos extends BaseController
         if ($this->shouldPaginateApi()) {
             $builder = $this->transactionModel->builder();
             $builder->select($select, false);
-            $builder->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id)', 'left');
-            $builder->join('customers', 'customers.id = pos_transactions.customer_id', 'left');
-            $builder->join('companies', 'companies.id = pos_transactions.company_id', 'left');
+            $builder->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left');
+            $builder->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left');
+            $builder->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left');
 
             $type = trim((string) $this->request->getGet('type'));
             $customerId = $this->request->getGet('customer_id');
@@ -687,8 +699,9 @@ class Pos extends BaseController
         return $this->response->setJSON(
             $this->transactionModel
                 ->select($select, false)
-                ->join('customers', 'customers.id = pos_transactions.customer_id', 'left')
-                ->join('companies', 'companies.id = pos_transactions.company_id', 'left')
+                ->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left')
+                ->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left')
+                ->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left')
                 ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
                 ->orderBy('date', 'DESC')
                 ->findAll()
@@ -765,9 +778,11 @@ class Pos extends BaseController
         $saleBuilder     = $db->table('pos_transactions')->where('type', 'sale');
         $purchaseBuilder = $db->table('pos_transactions')->whereIn('type', ['purchase', 'advance_purchase']);
         $paymentBuilder  = $db->table('pos_transactions')->where('type', 'payment_received');
+        $tenantId        = $this->tenantId();
 
         foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
             $this->transactionModel->applyPeriodFilter($builder, $period);
+            if ($tenantId !== null) $builder->where('tenant_id', $tenantId);
             if ($customerId) $builder->where('customer_id', $customerId);
             if ($companyId)  $builder->where('company_id', $companyId);
         }
@@ -787,12 +802,16 @@ class Pos extends BaseController
      */
     public function seedAsmashahData()
     {
-        // Reset existing data for repeatable tests (optional):
         $db = \Config\Database::connect();
-        $db->table('products')->truncate();
-        $db->table('companies')->truncate();
-        $db->table('customers')->truncate();
-        $db->table('pos_transactions')->truncate();
+        $tenantId = $this->tenantId();
+
+        foreach (['pos_transactions', 'products', 'companies', 'customers'] as $table) {
+            $builder = $db->table($table);
+            if ($tenantId !== null && $db->fieldExists('tenant_id', $table)) {
+                $builder->where('tenant_id', $tenantId);
+            }
+            $builder->delete();
+        }
 
         // Sample products from asmashah:
         $products = [

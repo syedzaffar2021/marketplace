@@ -96,5 +96,35 @@ class UserSeeder extends Seeder
                 echo "⏭️  Developer already in superadmin group\n";
             }
         }
+
+        if ($db->tableExists('tenants') && $db->tableExists('user_tenants')) {
+            $tenant = $db->table('tenants')->where('slug', 'default')->get()->getRowArray();
+
+            if (! $tenant) {
+                $db->table('tenants')->insert([
+                    'name'       => 'Default Tenant',
+                    'slug'       => 'default',
+                    'is_active'  => 1,
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ]);
+                $tenant = ['id' => $db->insertID()];
+            }
+
+            $exists = $db->table('user_tenants')
+                ->where('user_id', $userId)
+                ->where('tenant_id', (int) $tenant['id'])
+                ->countAllResults() > 0;
+
+            if (! $exists) {
+                $db->table('user_tenants')->insert([
+                    'user_id'    => $userId,
+                    'tenant_id'  => (int) $tenant['id'],
+                    'is_owner'   => 1,
+                    'created_at' => $timestamp,
+                ]);
+                echo "✅ Added developer to default tenant\n";
+            }
+        }
     }
 }

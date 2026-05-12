@@ -2,15 +2,14 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
-
-class ActivityLogModel extends Model
+class ActivityLogModel extends TenantAwareModel
 {
     protected $table            = 'activity_logs';
     protected $primaryKey       = 'id';
     protected $returnType       = 'array';
     protected $useAutoIncrement = true;
     protected $allowedFields    = [
+        'tenant_id',
         'actor_user_id',
         'action',
         'description',

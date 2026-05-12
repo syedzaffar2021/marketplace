@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use CodeIgniter\Model;
-
-class ProductModel extends Model
+class ProductModel extends TenantAwareModel
 {
     protected $table = 'products';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'barcode', 'name', 'category', 'unit', 'stock', 'cost_rate', 'sale_rate', 'image', 'created_at', 'updated_at'
+        'tenant_id', 'barcode', 'name', 'category', 'unit', 'stock', 'cost_rate', 'sale_rate', 'image', 'created_at', 'updated_at'
     ];
     protected $useTimestamps = true;
     protected $returnType = 'array';

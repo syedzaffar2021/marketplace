@@ -8,6 +8,7 @@ use App\Services\ActivityLogService;
 use App\Services\MenuService;
 use App\Services\SettingsService;
 use App\Services\ApplicationService;
+use App\Services\TenantContext;
 use CodeIgniter\Config\BaseService;
 use App\Services\AccessGuard as AccessGuardService;
 /**
@@ -109,6 +110,15 @@ class Services extends BaseService
         }
 
         return new ActivityLogService();
+    }
+
+    public static function tenantContext(bool $getShared = true): TenantContext
+    {
+        if ($getShared) {
+            return static::getSharedInstance('tenantContext');
+        }
+
+        return new TenantContext();
     }
     /*
      * public static function example($getShared = true)
