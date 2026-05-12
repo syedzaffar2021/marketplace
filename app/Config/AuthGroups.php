@@ -135,11 +135,23 @@ class AuthGroups extends ShieldAuthGroups
         'pos.bank-accounts.edit'    => 'Can edit bank accounts',
         'pos.bank-accounts.delete'  => 'Can delete bank accounts',
 
+        'pos.sale.view'             => 'Can view sale details',
+        'pos.sale.list'             => 'Can list sales',
+        'pos.sale.create'           => 'Can create new sales',
+        'pos.sale.edit'             => 'Can edit sales',
+        'pos.sale.delete'           => 'Can delete/void sales',
+
         'pos.sales.view'            => 'Can view sale details',
         'pos.sales.list'            => 'Can list sales',
         'pos.sales.create'          => 'Can create new sales',
         'pos.sales.edit'            => 'Can edit sales',
         'pos.sales.delete'          => 'Can delete/void sales',
+
+        'pos.purchase.view'         => 'Can view purchase details',
+        'pos.purchase.list'         => 'Can list purchases',
+        'pos.purchase.create'       => 'Can create new purchases',
+        'pos.purchase.edit'         => 'Can edit purchases',
+        'pos.purchase.delete'       => 'Can delete/void purchases',
 
         'pos.purchases.view'        => 'Can view purchase details',
         'pos.purchases.list'        => 'Can list purchases',

@@ -17,6 +17,7 @@ async function init() {
                     searchState[k] = '';
                 }
                 for (const key in paginationState) paginationState[key] = 1;
+                currentEditTxId = null; // Reset edit state when switching tabs
             }
             currentPanel = panel;
             renderCurrentPanel();

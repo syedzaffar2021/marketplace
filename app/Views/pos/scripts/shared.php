@@ -30,6 +30,7 @@ const searchState = {};
 const sortState = {};
 let _focusedSearchId = null;
 let _focusedSearchCaret = 0;
+let currentEditTxId = null;
 let currentEditProductId = null;
 let currentEditCompanyId = null;
 let currentEditCustomerId = null;

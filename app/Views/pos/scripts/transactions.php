@@ -12,7 +12,10 @@ async function renderTransactions() {
                 const deleteBtn = (isSale ? can('pos.sale.delete') : can('pos.purchase.delete')) 
                     ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button>`
                     : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${deleteBtn}</td></tr>`;
+                const editBtn = (isSale ? can('pos.sale.edit') : can('pos.purchase.edit'))
+                    ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, '${tx.type}')"><i class="fa-solid fa-edit"></i></button>`
+                    : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}
@@ -56,7 +59,8 @@ async function renderSalesList() {
                     }
                 }
                 const delBtn = can('pos.sale.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${delBtn}</td></tr>`;
+                const editBtn = can('pos.sale.edit') ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, 'sale')"><i class="fa-solid fa-edit"></i>Edit</button>` : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="8">No sales found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('sale_list', result.pagination, filteredData.length, 'sales')}
@@ -84,6 +88,19 @@ async function completePreBooking(txId) {
     }
 }
 
+async function editTransaction(id, type) {
+    currentEditTxId = id;
+    if (type === 'sale') {
+        currentPanel = 'sale';
+    } else if (type === 'purchase' || type === 'advance_purchase') {
+        currentPanel = 'purchase';
+    } else {
+        alert('This transaction type cannot be edited directly.');
+        currentEditTxId = null;
+        return;
+    }
+    renderCurrentPanel();
+}
 
 async function renderPurchasesList() {
     const result = await fetchServerPage('/transactions?type=advance_purchase', 'purchase_list');
@@ -99,7 +116,8 @@ async function renderPurchasesList() {
             <tbody>${result.data.map(tx => {
                 const items = getTransactionItems(tx);
                 const delBtn = can('pos.purchase.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchases-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${delBtn}</td></tr>`;
+                const editBtn = can('pos.purchase.edit') ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-edit"></i>Edit</button>` : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="7">No purchases found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_list', result.pagination, result.data.length, 'purchases')}

@@ -49,6 +49,8 @@ $routes->group('pos', [], static function ($routes) {
 
     $routes->get('transactions', 'Pos\TransactionsController::index');
     $routes->post('transactions', 'Pos\TransactionsController::index');
+    $routes->get('transactions/get/(:num)', 'Pos\TransactionsController::get/$1');
+    $routes->post('transactions/update/(:num)', 'Pos\TransactionsController::update/$1');
     $routes->post('transactions/delete/(:num)', 'Pos\TransactionsController::delete/$1');
     $routes->post('transactions/complete/(:num)', 'Pos\TransactionsController::complete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');

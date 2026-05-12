@@ -1,16 +1,38 @@
 async function renderSale(type = 'sale') {
+    let editTx = null;
+    if (currentEditTxId) {
+        const resp = await fetch(apiUrl + '/transactions/get/' + currentEditTxId);
+        editTx = await resp.json();
+        if (editTx && editTx.items) {
+            const items = JSON.parse(editTx.items);
+            if (type === 'purchase') {
+                advanceCart = items;
+            } else {
+                saleCart = items;
+            }
+        }
+    } else {
+        // Reset carts for new transaction if not editing
+        if (type === 'purchase') {
+            advanceCart = [];
+        } else {
+            saleCart = [];
+        }
+    }
+
     if (type === 'purchase') {
         document.getElementById('posContent').innerHTML = `
             <div class="card">
                 <div class="card-body">
-                    <h5>Purchase Cart</h5>
+                    <h5>${currentEditTxId ? 'Edit' : 'New'} Purchase Cart ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
                     <div class="row">
                         <div class="col-lg-4">
                             <div class="form-group mb-3">
+                                <!-- update state on edit and populate field on load -->
                                 <label>Supplier / Company</label>
                                 <select class="form-control" id="advCompany">
                                     <option value="">Select Company</option>
-                                    ${state.companies.map(company => `<option value="${company.id}">${company.name}</option>`).join('')}
+                                    ${state.companies.map(company => `<option value="${company.id}" }>${company.name}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="form-group mb-3">
@@ -104,7 +126,7 @@ async function renderSale(type = 'sale') {
     document.getElementById('posContent').innerHTML = `
         <div class="card">
             <div class="card-body">
-                <h5>Sale Cart</h5>
+                <h5>${currentEditTxId ? 'Edit' : 'New'} Sale Cart ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
                 <div class="row">
                     <div class="col-lg-4">
                         ${usesScanFirstProductFlow() ? `
@@ -187,7 +209,8 @@ async function renderSale(type = 'sale') {
                                 <input type="date" class="form-control" id="saleDeliveryDate">
                             </div>
                         </div>
-                        <button class="btn btn-primary" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i>Save Sale</button>
+                        <button class="btn btn-primary" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i> ${currentEditTxId ? 'Update' : 'Save'} Sale</button>
+                        ${currentEditTxId ? '<button class="btn btn-secondary" onclick="currentEditTxId=null; renderSale(\'sale\')">Cancel</button>' : ''}
                         <button class="btn btn-primary" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                     <div class="col-lg-8">
@@ -199,13 +222,66 @@ async function renderSale(type = 'sale') {
         </div>
     `;
 
-    loadSaleProducts();
-    renderSaleCart();
-    calcRemaining();
-    updateCustomerAutoFill();
-    toggleSaleBankAccount();
-    if (usesScanFirstProductFlow()) {
-        document.getElementById('saleBarcode')?.focus();
+    if (editTx) {
+        const category = editTx.product_category || '';
+        if (type === 'purchase') {
+            if (category) {
+                document.getElementById('advCategory').value = category;
+            } else if (editTx.items) {
+                try {
+                    const items = JSON.parse(editTx.items);
+                    if (items.length > 0 && items[0].category) {
+                        document.getElementById('advCategory').value = items[0].category;
+                    }
+                } catch(e) {}
+            }
+            setTimeout(() => {
+                const select = document.getElementById('advCompany');
+                if (select) select.value = String(editTx.company_id || '');
+            }, 0);
+            document.getElementById('advAmount').value = parseAmount(editTx.paid);
+            document.getElementById('advDelivery').value = editTx.delivery_date ? editTx.delivery_date.split(' ')[0] : '';
+            document.getElementById('advTransportFeePaid').checked = !!editTx.transport_fee_paid;
+            document.getElementById('advPaymentMethod').value = editTx.payment_method || 'cash';
+            togglePurchaseBankAccount();
+            if (editTx.bank_account_id) document.getElementById('advBankAccount').value = editTx.bank_account_id;
+        } else {
+            if (category) {
+                document.getElementById('saleCategory').value = category;
+            } else if (editTx.items) {
+                try {
+                    const items = JSON.parse(editTx.items);
+                    if (items.length > 0 && items[0].category) {
+                        document.getElementById('saleCategory').value = items[0].category;
+                    }
+                } catch(e) {}
+            }
+            document.getElementById('saleCustomer').value = editTx.customer_name || '';
+            document.getElementById('saleMobile').value = editTx.customer_mobile || '';
+            document.getElementById('saleReceived').value = parseAmount(editTx.paid);
+            document.getElementById('salePreBooking').checked = !!editTx.pre_booking;
+            toggleSaleDeliveryDate();
+            if (editTx.pre_booking) document.getElementById('saleDeliveryDate').value = editTx.delivery_date ? editTx.delivery_date.split(' ')[0] : '';
+            document.getElementById('salePaymentMethod').value = editTx.payment_method || 'cash';
+            toggleSaleBankAccount();
+            if (editTx.bank_account_id) document.getElementById('saleBankAccount').value = editTx.bank_account_id;
+        }
+    }
+
+    if (type === 'purchase') {
+        loadAdvProducts();
+        renderAdvanceCart();
+        updateAdvanceTotals();
+        togglePurchaseBankAccount();
+    } else {
+        loadSaleProducts();
+        renderSaleCart();
+        calcRemaining();
+        updateCustomerAutoFill();
+        toggleSaleBankAccount();
+        if (usesScanFirstProductFlow()) {
+            document.getElementById('saleBarcode')?.focus();
+        }
     }
 }
 
@@ -657,13 +733,18 @@ async function saveSale() {
         delivery_date: document.getElementById('salePreBooking').checked ? document.getElementById('saleDeliveryDate').value : null
     };
 
-    await fetch(apiUrl + '/transactions', {
+    const url = currentEditTxId 
+        ? apiUrl + '/transactions/update/' + currentEditTxId 
+        : apiUrl + '/transactions';
+
+    await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
     });
 
     saleCart = [];
+    currentEditTxId = null;
     await loadData();
     renderSale('sale');
 }
@@ -693,13 +774,18 @@ async function saveAdvancePurchase() {
         transport_fee_paid: document.getElementById('advTransportFeePaid').checked ? 1 : 0
     };
 
-    await fetch(apiUrl + '/transactions', {
+    const url = currentEditTxId 
+        ? apiUrl + '/transactions/update/' + currentEditTxId 
+        : apiUrl + '/transactions';
+
+    await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
     });
 
     advanceCart = [];
+    currentEditTxId = null;
     await loadData();
     renderSale('purchase');
 }

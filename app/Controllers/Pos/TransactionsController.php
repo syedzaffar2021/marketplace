@@ -121,6 +121,180 @@ class TransactionsController extends BasePosController
         return $this->response->setJSON(['success' => true]);
     }
 
+    public function get($id)
+    {
+        $select = "pos_transactions.*, 
+                   customers.name as customer_name, 
+                   customers.mobile as customer_mobile, 
+                   companies.name as company_name,
+                   products.category as product_category";
+
+        $transaction = $this->transactionModel->builder()
+            ->select($select, false)
+            ->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left')
+            ->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left')
+            ->join('products', 'products.id = pos_transactions.product_id AND ' . $this->tenantSql('products'), 'left')
+            ->where('pos_transactions.id', $id)
+            ->where($this->tenantSql('pos_transactions'))
+            ->get()
+            ->getRowArray();
+
+        if (! $transaction) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        return $this->response->setJSON($transaction);
+    }
+
+    public function update($id)
+    {
+        $oldTx = $this->transactionModel->find($id);
+        if (! $oldTx) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        $post = $this->getJsonOrPost();
+        $type = $post['type'] ?? $oldTx['type'];
+
+        if (in_array($type, ['sale', 'payment_received'], true)) {
+            $this->checkPermission('pos.sale.edit');
+        } else {
+            $this->checkPermission('pos.purchase.edit');
+        }
+
+        // Reverse old stock
+        $oldItems = [];
+        if ($oldTx['items']) {
+            $oldItems = json_decode($oldTx['items'], true) ?: [];
+        } elseif ($oldTx['product_id']) {
+            $oldItems = [['product_id' => $oldTx['product_id'], 'quantity' => $oldTx['quantity']]];
+        }
+
+        foreach ($oldItems as $item) {
+            if (! empty($item['product_id'])) {
+                $qty = (float) ($item['quantity'] ?? 0);
+                if ($oldTx['type'] === 'sale') {
+                    $this->productModel->adjustStock((int) $item['product_id'], $qty);
+                } else {
+                    $this->productModel->adjustStock((int) $item['product_id'], -$qty);
+                }
+            }
+        }
+
+        // Reverse old financial movement
+        $this->reverseFinancialMovement($oldTx);
+
+        // Process new items
+        $items = $this->normalizeTransactionItems($post, $type);
+        $qty = 0.0;
+        foreach ($items as $item) {
+            $qty += (float) ($item['quantity'] ?? 0);
+        }
+
+        $total = 0.0;
+        if (! empty($items)) {
+            foreach ($items as $item) {
+                $total += (float) ($item['total'] ?? 0);
+            }
+        } else {
+            $total = (float) ($post['total'] ?? 0);
+        }
+        
+        $paid = (float) ($post['paid'] ?? 0);
+        $remaining = ($total - $paid);
+        $firstItem = $items[0] ?? null;
+        $customerId = $post['customer_id'] ?? $oldTx['customer_id'];
+
+        if ($type === 'sale' && empty($post['customer_id']) && ! empty($post['customer_name']) && ! empty($post['customer_mobile'])) {
+            $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
+            if ($existingCustomer) {
+                $customerId = $existingCustomer['id'];
+                if ($post['customer_name'] !== $existingCustomer['name']) {
+                    $this->customerModel->update($customerId, ['name' => $post['customer_name']]);
+                }
+            } else {
+                $this->customerModel->insert([
+                    'name' => $post['customer_name'],
+                    'mobile' => $post['customer_mobile'],
+                    'total_purchases' => $total,
+                    'total_paid' => $paid,
+                    'balance' => $remaining,
+                ]);
+                $customerId = $this->customerModel->getInsertID();
+                $this->logActivity('customer_created', sprintf('Customer "%s" was created during sale update', (string) $post['customer_name']));
+            }
+        }
+
+        $data = [
+            'product_id' => $firstItem['product_id'] ?? ($post['product_id'] ?? $oldTx['product_id']),
+            'company_id' => $post['company_id'] ?? $oldTx['company_id'],
+            'customer_id' => $customerId,
+            'quantity' => $qty,
+            'unit' => $firstItem['unit'] ?? ($post['unit'] ?? $oldTx['unit']),
+            'rate' => (float) ($firstItem['rate'] ?? ($post['rate'] ?? $oldTx['rate'])),
+            'items' => ! empty($items) ? json_encode($items) : null,
+            'total' => $total,
+            'paid' => $paid,
+            'remaining' => $remaining,
+            'payment_method' => in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : ($oldTx['payment_method'] ?? 'cash'),
+            'bank_account_id' => ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : ($oldTx['bank_account_id'] ?? null),
+            'pre_booking' => isset($post['pre_booking']) ? (! empty($post['pre_booking']) ? 1 : 0) : $oldTx['pre_booking'],
+            'delivery_date' => $post['delivery_date'] ?? $oldTx['delivery_date'],
+            'transport_fee_paid' => isset($post['transport_fee_paid']) ? (! empty($post['transport_fee_paid']) ? 1 : 0) : $oldTx['transport_fee_paid'],
+            'remarks' => $post['remarks'] ?? $oldTx['remarks'],
+        ];
+
+        $this->transactionModel->update($id, $data);
+
+        $this->logActivity('transaction_updated', sprintf('Transaction #%d was updated', (int) $id));
+
+        // Apply new stock
+        foreach ($items as $item) {
+            if ($type === 'sale' && ! empty($item['product_id'])) {
+                $this->productModel->adjustStock((int) $item['product_id'], -(float) $item['quantity']);
+            } elseif (in_array($type, ['purchase', 'advance_purchase'], true) && ! empty($item['product_id'])) {
+                $this->productModel->adjustStock((int) $item['product_id'], (float) $item['quantity']);
+            }
+        }
+
+        // Apply new financial movement
+        if ($paid > 0) {
+            $this->applyFinancialMovement($type, $paid, $data['payment_method'], $data['bank_account_id']);
+        }
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    protected function reverseFinancialMovement(array $tx): void
+    {
+        $amount = (float) ($tx['paid'] ?? 0);
+        if ($amount <= 0) return;
+
+        $method = $tx['payment_method'] ?? 'cash';
+        if ($method === 'cash') {
+            $reversalType = in_array($tx['type'], ['sale', 'payment_received'], true) ? 'debit' : 'credit';
+            $this->pettyCashModel->insert([
+                'tenant_id' => $this->tenantId(),
+                'transaction_date' => date('Y-m-d H:i:s'),
+                'description' => "Reversal of {$tx['type']} #{$tx['id']}",
+                'type' => $reversalType,
+                'amount' => $amount,
+                'category' => 'pos_reversal',
+            ]);
+        } elseif (! empty($tx['bank_account_id'])) {
+            $bankAccount = $this->bankAccountModel->find($tx['bank_account_id']);
+            if ($bankAccount) {
+                $newBalance = (float) $bankAccount['balance'];
+                if (in_array($tx['type'], ['sale', 'payment_received'], true)) {
+                    $newBalance -= $amount;
+                } else {
+                    $newBalance += $amount;
+                }
+                $this->bankAccountModel->update($tx['bank_account_id'], ['balance' => $newBalance]);
+            }
+        }
+    }
+
     protected function store()
     {
         $post = $this->getJsonOrPost();
