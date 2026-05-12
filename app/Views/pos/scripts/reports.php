@@ -1,13 +1,13 @@
 function renderReports() {
     document.getElementById('posContent').innerHTML = `
         <div class="mb-3 d-flex justify-content-between align-items-center">
-            <div class="btn-group">
+            <div class="btn-group" id="reportPeriodButtons">
                 <button class="btn btn-sm btn-outline-secondary ${currentReportPeriod === 'today' ? 'active' : ''}" onclick="loadReport('today')">Today</button>
                 <button class="btn btn-sm btn-outline-secondary ${currentReportPeriod === 'week' ? 'active' : ''}" onclick="loadReport('week')">Week</button>
                 <button class="btn btn-sm btn-outline-secondary ${currentReportPeriod === 'month' ? 'active' : ''}" onclick="loadReport('month')">Month</button>
                 <button class="btn btn-sm btn-outline-secondary ${currentReportPeriod === 'year' ? 'active' : ''}" onclick="loadReport('year')">Year</button>
             </div>
-            <div class="small text-muted">Current Period: <span class="text-capitalize">${currentReportPeriod}</span></div>
+            <div class="small text-muted">Current Period: <span id="reportPeriodDisplay" class="text-capitalize">${currentReportPeriod}</span></div>
         </div>
         <div class="card mb-3">
             <div class="card-body">
@@ -55,6 +55,14 @@ function filterReportSelect(input, selectId) {
 
 async function loadReport(period) {
     currentReportPeriod = period;
+    
+    // Update active button UI
+    document.querySelectorAll('#reportPeriodButtons button').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('onclick')?.includes(`'${period}'`));
+    });
+    const display = document.getElementById('reportPeriodDisplay');
+    if (display) display.innerText = period;
+
     const customerId = document.getElementById('reportCustomer')?.value || '';
     const companyId = document.getElementById('reportSupplier')?.value || '';
     
