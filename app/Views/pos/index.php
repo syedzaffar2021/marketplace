@@ -4,6 +4,20 @@
 <?= $this->section('content') ?>
 <div class="card">
     <div class="card-body">
+        <style>
+            #posTabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+            #posTabs .nav-item { white-space: nowrap; flex-shrink: 0; }
+            #posContent .table { font-size: 0.85rem; }
+            #posContent { overflow-x: auto; }
+            @media (max-width: 1200px) {
+                #posContent .table { font-size: 0.8rem; }
+                #posContent .btn-sm { font-size: 0.72rem; padding: 0.2rem 0.35rem; }
+            }
+            @media (max-width: 768px) {
+                #posContent .table { font-size: 0.75rem; }
+                #posContent .btn-sm { font-size: 0.68rem; padding: 0.15rem 0.3rem; }
+            }
+        </style>
         <ul class="nav nav-tabs" id="posTabs" role="tablist" style="font-size: 0.9em;">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="navDashboard" type="button" role="tab" aria-selected="true">
@@ -23,6 +37,11 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navCustomers" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-users"></i> Customers
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navBankAccounts" type="button" role="tab" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-university"></i> Bank Accounts
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -82,6 +101,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                 <button type="button" class="btn btn-primary" id="printHistoryBtn"><i class="fa fa-print"></i> Print</button>
+                <button type="button" class="btn btn-success" id="whatsappHistoryModalBtn"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
             </div>
         </div>
     </div>

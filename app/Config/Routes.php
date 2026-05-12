@@ -34,6 +34,10 @@ $routes->group('pos', [], static function ($routes) {
     $routes->post('companies', 'Pos\SuppliersController::index');
     $routes->post('companies/delete/(:num)', 'Pos\SuppliersController::delete/$1');
 
+    $routes->get('bank-accounts', 'Pos\BankAccountsController::index');
+    $routes->post('bank-accounts', 'Pos\BankAccountsController::index');
+    $routes->post('bank-accounts/delete/(:num)', 'Pos\BankAccountsController::delete/$1');
+
     $routes->get('customers', 'Pos\CustomersController::index');
     $routes->post('customers', 'Pos\CustomersController::index');
     $routes->post('customers/delete/(:num)', 'Pos\CustomersController::delete/$1');
@@ -46,6 +50,7 @@ $routes->group('pos', [], static function ($routes) {
     $routes->get('transactions', 'Pos\TransactionsController::index');
     $routes->post('transactions', 'Pos\TransactionsController::index');
     $routes->post('transactions/delete/(:num)', 'Pos\TransactionsController::delete/$1');
+    $routes->post('transactions/complete/(:num)', 'Pos\TransactionsController::complete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
     $routes->get('pending-purchases', 'Pos::pendingPurchases');
     $routes->get('report/(:segment)', 'Pos\ReportsController::show/$1');
@@ -64,6 +69,10 @@ $routes->group('api/pos', [], static function ($routes) {
     $routes->post('companies', 'Pos\SuppliersController::index');
     $routes->post('companies/delete/(:num)', 'Pos\SuppliersController::delete/$1');
 
+    $routes->get('bank-accounts', 'Pos\BankAccountsController::index');
+    $routes->post('bank-accounts', 'Pos\BankAccountsController::index');
+    $routes->post('bank-accounts/delete/(:num)', 'Pos\BankAccountsController::delete/$1');
+
     $routes->get('customers', 'Pos\CustomersController::index');
     $routes->post('customers', 'Pos\CustomersController::index');
     $routes->post('customers/delete/(:num)', 'Pos\CustomersController::delete/$1');
@@ -71,6 +80,7 @@ $routes->group('api/pos', [], static function ($routes) {
     $routes->get('transactions', 'Pos\TransactionsController::index');
     $routes->post('transactions', 'Pos\TransactionsController::index');
     $routes->post('transactions/delete/(:num)', 'Pos\TransactionsController::delete/$1');
+    $routes->post('transactions/complete/(:num)', 'Pos\TransactionsController::complete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
     $routes->get('pending-purchases', 'Pos::pendingPurchases');
     $routes->get('report/(:segment)', 'Pos\ReportsController::show/$1');

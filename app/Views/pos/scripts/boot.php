@@ -31,6 +31,7 @@ async function init() {
     bind('navSalesList', 'sales-list');
     bind('navPurchase', 'purchase');
     bind('navPurchasesList', 'purchases-list');
+    bind('navBankAccounts', 'bank-accounts');
     bind('navTransactions', 'transactions');
     bind('navPendingPayments', 'pending-payments');
     bind('navPendingPurchases', 'pending-purchases');
@@ -53,6 +54,7 @@ async function renderCurrentPanel(preserveContent = false) {
         'sales-list': 'navSalesList',
         purchase: 'navPurchase',
         'purchases-list': 'navPurchasesList',
+        'bank-accounts': 'navBankAccounts',
         transactions: 'navTransactions',
         'pending-payments': 'navPendingPayments',
         'pending-purchases': 'navPendingPurchases',
@@ -67,6 +69,7 @@ async function renderCurrentPanel(preserveContent = false) {
         case 'sales-list': await renderSalesList(); break;
         case 'purchase': await renderSale('purchase'); break;
         case 'purchases-list': await renderPurchasesList(); break;
+        case 'bank-accounts': await renderBankAccounts(); break;
         case 'transactions': await renderTransactions(); break;
         case 'pending-payments': await renderPendingPayments(); break;
         case 'pending-purchases': await renderPendingPurchases(); break;

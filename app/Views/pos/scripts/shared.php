@@ -4,7 +4,7 @@ const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'const
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
 const siteAddress = `<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>`;
 const siteLogo = '<?= esc((string) ($siteLogo ?? (setting('Site.siteLogo') ?? ''))) ?>';
-let state = { products: [], companies: [], customers: [], transactions: [] };
+let state = { products: [], companies: [], customers: [], bankAccounts: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];
 let currentReportData = null;
@@ -201,6 +201,14 @@ function getCompany(companyId) {
     return state.companies.find(company => String(company.id) === String(companyId)) || null;
 }
 
+function getBankAccount(accountId) {
+    return state.bankAccounts.find(account => String(account.id) === String(accountId)) || null;
+}
+
+function getBankAccountsByType(type) {
+    return state.bankAccounts.filter(account => String(account.type) === String(type));
+}
+
 function getProductByBarcode(barcode) {
     const normalized = String(barcode || '').trim();
     if (!normalized) return null;
@@ -385,10 +393,10 @@ function getClientPaginatedRows(items, key) {
 
 function getReportRowParty(tx, type) {
     if (type === 'sale') {
-        return getCustomer(tx.customer_id)?.name || 'N/A';
+        return tx.customer_name || getCustomer(tx.customer_id)?.name || 'N/A';
     }
 
-    return getCompany(tx.company_id)?.name || 'N/A';
+    return tx.company_name || getCompany(tx.company_id)?.name || 'N/A';
 }
 
 function buildGroupedRows(transactions, type) {
@@ -498,13 +506,15 @@ function downloadReportSection(type) {
 }
 
 async function fetchAll() {
-    const [products, companies, customers] = await Promise.all([
+    const [products, companies, customers, bankAccounts] = await Promise.all([
         fetch(apiUrl + '/products?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
         fetch(apiUrl + '/companies?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
         fetch(apiUrl + '/customers?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
+        fetch(apiUrl + '/bank-accounts?api=1', { headers: { 'Accept': 'application/json' } }).then(response => response.json()),
     ]);
     state.products = products;
     state.companies = companies;
     state.customers = customers;
+    state.bankAccounts = bankAccounts;
     state.transactions = []; // Deprecated: Transactions are now server-side paginated
 }

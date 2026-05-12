@@ -3,8 +3,10 @@
 namespace App\Controllers\Pos;
 
 use App\Controllers\BaseController;
+use App\Models\BankAccountModel;
 use App\Models\CompanyModel;
 use App\Models\CustomerModel;
+use App\Models\PettyCashModel;
 use App\Models\PosTransactionModel;
 use App\Models\ProductModel;
 use App\Services\ActivityLogService;
@@ -16,6 +18,8 @@ abstract class BasePosController extends BaseController
     protected CompanyModel $companyModel;
     protected CustomerModel $customerModel;
     protected PosTransactionModel $transactionModel;
+    protected BankAccountModel $bankAccountModel;
+    protected PettyCashModel $pettyCashModel;
     protected ActivityLogService $activityLogs;
 
     public function __construct()
@@ -24,6 +28,8 @@ abstract class BasePosController extends BaseController
         $this->companyModel = new CompanyModel();
         $this->customerModel = new CustomerModel();
         $this->transactionModel = new PosTransactionModel();
+        $this->bankAccountModel = new BankAccountModel();
+        $this->pettyCashModel = new PettyCashModel();
         $this->activityLogs = service('activityLogService') ?? new ActivityLogService();
     }
 
@@ -75,7 +81,7 @@ abstract class BasePosController extends BaseController
     protected function getPaginationParams(): array
     {
         $page = max(1, (int) ($this->request->getGet('page') ?? 1));
-        $perPage = max(1, min(100, (int) ($this->request->getGet('perPage') ?? 10)));
+        $perPage = max(1, min(10000, (int) ($this->request->getGet('perPage') ?? 10)));
 
         return [$page, $perPage];
     }

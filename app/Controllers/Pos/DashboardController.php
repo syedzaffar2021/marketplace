@@ -13,6 +13,10 @@ class DashboardController extends BasePosController
             ->whereIn('type', ['sale', 'purchase'])
             ->findAll();
 
+        $cashInHand = $this->pettyCashModel->getBalance();
+        $bankAccounts = $this->bankAccountModel->orderBy('name', 'ASC')->findAll();
+        $bankBalance = array_reduce($bankAccounts, static fn ($carry, $item) => $carry + (float) ($item['balance'] ?? 0), 0.0);
+
         $topSales = [];
         $topPurchases = [];
 
@@ -58,6 +62,9 @@ class DashboardController extends BasePosController
             'low_stock' => array_slice($lowStock, 0, 5),
             'top_sales' => array_slice($topSales, 0, 5),
             'top_purchases' => array_slice($topPurchases, 0, 5),
+            'cash_in_hand' => $cashInHand,
+            'bank_balance' => $bankBalance,
+            'bank_accounts' => $bankAccounts,
         ]);
     }
 }

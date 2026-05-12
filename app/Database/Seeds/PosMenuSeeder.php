@@ -81,14 +81,15 @@ class PosMenuSeeder extends Seeder
             ['title' => 'Products', 'route' => 'pos/products', 'icon' => 'fas fa-boxes', 'permission' => null, 'position' => 2],
             ['title' => 'Suppliers', 'route' => 'pos/companies', 'icon' => 'fas fa-truck', 'permission' => null, 'position' => 3],
             ['title' => 'Customers', 'route' => 'pos/customers', 'icon' => 'fas fa-users', 'permission' => null, 'position' => 4],
-            ['title' => 'Sale', 'route' => 'pos/sale', 'icon' => 'fas fa-shopping-cart', 'permission' => null, 'position' => 5],
-            ['title' => 'Advance Purchase', 'route' => 'pos/purchase', 'icon' => 'fas fa-shopping-bag', 'permission' => null, 'position' => 6],
-            ['title' => 'Transactions', 'route' => 'pos/transactions', 'icon' => 'fas fa-receipt', 'permission' => null, 'position' => 7],
-            ['title' => 'Pending Payments', 'route' => 'pos/pending-payments', 'icon' => 'fas fa-clock', 'permission' => null, 'position' => 8],
-            ['title' => 'Pending Purchases', 'route' => 'pos/pending-purchases', 'icon' => 'fas fa-file-invoice-dollar', 'permission' => null, 'position' => 9],
-            ['title' => 'Petty Cash', 'route' => 'petty-cash', 'icon' => 'fas fa-wallet', 'permission' => null, 'position' => 10],
-            ['title' => 'Reports', 'route' => 'pos/report/today', 'icon' => 'fas fa-chart-line', 'permission' => null, 'position' => 11],
-            ['title' => 'Activity Log', 'route' => 'activity-log', 'icon' => 'fas fa-history', 'permission' => 'activity-log.view', 'position' => 12],
+            ['title' => 'Bank Accounts', 'route' => 'pos/bank-accounts', 'icon' => 'fas fa-university', 'permission' => null, 'position' => 5],
+            ['title' => 'Sale', 'route' => 'pos/sale', 'icon' => 'fas fa-shopping-cart', 'permission' => null, 'position' => 6],
+            ['title' => 'Purchase', 'route' => 'pos/purchase', 'icon' => 'fas fa-shopping-bag', 'permission' => null, 'position' => 7],
+            ['title' => 'Transactions', 'route' => 'pos/transactions', 'icon' => 'fas fa-receipt', 'permission' => null, 'position' => 8],
+            ['title' => 'Pending Payments', 'route' => 'pos/pending-payments', 'icon' => 'fas fa-clock', 'permission' => null, 'position' => 9],
+            ['title' => 'Pending Purchases', 'route' => 'pos/pending-purchases', 'icon' => 'fas fa-file-invoice-dollar', 'permission' => null, 'position' => 10],
+            ['title' => 'Petty Cash', 'route' => 'petty-cash', 'icon' => 'fas fa-wallet', 'permission' => null, 'position' => 11],
+            ['title' => 'Reports', 'route' => 'pos/report/today', 'icon' => 'fas fa-chart-line', 'permission' => null, 'position' => 12],
+            ['title' => 'Activity Log', 'route' => 'activity-log', 'icon' => 'fas fa-history', 'permission' => 'activity-log.view', 'position' => 13],
         ];
 
         foreach ($children as $child) {

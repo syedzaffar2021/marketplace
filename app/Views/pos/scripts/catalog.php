@@ -4,9 +4,33 @@ async function renderDashboard() {
     const lowStockProducts = summary.low_stock || [];
     const topSellingProducts = summary.top_sales || [];
     const topPurchasedProducts = summary.top_purchases || [];
+    const cashInHand = parseFloat(summary.cash_in_hand || 0);
+    const bankBalance = parseFloat(summary.bank_balance || 0);
+    const bankAccounts = summary.bank_accounts || [];
 
     document.getElementById('posContent').innerHTML = `
         <div class="row">
+            <div class="col-md-12 mb-3">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h6 class="card-title text-muted">Cash in Hand</h6>
+                                <h3 class="card-text text-success">Rs ${formatAmount(cashInHand)}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h6 class="card-title text-muted">Bank Balance (Total)</h6>
+                                <h3 class="card-text text-info">Rs ${formatAmount(bankBalance)}</h3>
+                                ${bankAccounts.length > 0 ? `<small class="text-muted">${bankAccounts.map(a => a.name + ': Rs ' + formatAmount(a.balance || 0)).join(' | ')}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="col-md-4">
                 <h5>Low Stock Products</h5>
                 <table class="table table-sm">
@@ -131,7 +155,7 @@ async function renderCustomers() {
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}')"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
         </div>
@@ -151,6 +175,47 @@ async function renderCustomers() {
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                             <button class="btn btn-success" type="submit">${currentEditCustomerId ? 'Update' : 'Save'} Customer</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+async function renderBankAccounts() {
+    const result = await fetchServerPage('/bank-accounts', 'bank_accounts');
+    document.getElementById('posContent').innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Bank Accounts</h5>
+            <button class="btn btn-success btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add Account</button>
+        </div>
+        <div>
+            ${renderTableControls('bank_accounts')}
+            <table class="table table-sm">
+                <thead><tr><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'name')">Name ${getSortIcon('bank_accounts', 'name')}</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'type')">Type ${getSortIcon('bank_accounts', 'type')}</th><th>Account No</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'balance')">Balance ${getSortIcon('bank_accounts', 'balance')}</th><th>Action</th></tr></thead>
+                <tbody>${result.data.map(account => `<tr><td>${account.name}</td><td>${account.type}</td><td>${account.account_number || 'N/A'}</td><td>${formatAmount(account.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadBankAccount(${account.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteBankAccount(${account.id})"><i class="fa-solid fa-trash text-white"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="5">No bank accounts found</td></tr>'}</tbody>
+            </table>
+            ${buildPaginationHtml('bank_accounts', result.pagination, result.data.length, 'accounts')}
+        </div>
+        <div class="modal" id="bankAccountModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form id="bankAccountForm" onsubmit="saveBankAccount(event)">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Add Bank Account</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="bankAccountId">
+                            <div class="form-group mb-3"><label>Name</label><input type="text" class="form-control" id="bankAccountName" required></div>
+                            <div class="form-group mb-3"><label>Type</label><select class="form-control" id="bankAccountType"><option value="bank">Bank</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></div>
+                            <div class="form-group mb-3"><label>Account Number</label><input type="text" class="form-control" id="bankAccountNumber" placeholder="Optional"></div>
+                            <div class="form-group mb-3"><label>Balance</label><input type="number" step="0.01" class="form-control" id="bankAccountBalance" value="0"></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button class="btn btn-success" type="submit">Save Account</button>
                         </div>
                     </form>
                 </div>
@@ -207,6 +272,55 @@ function openCustomerForm() {
     document.querySelector('#customerModal .modal-title').textContent = 'Add Customer';
     document.querySelector('#customerModal button[type="submit"]').textContent = 'Save Customer';
     showPosModal('customerModal');
+}
+
+function openBankAccountForm() {
+    document.getElementById('bankAccountForm')?.reset();
+    document.getElementById('bankAccountId').value = '';
+    document.querySelector('#bankAccountModal .modal-title').textContent = 'Add Bank Account';
+    document.querySelector('#bankAccountModal button[type="submit"]').textContent = 'Save Account';
+    showPosModal('bankAccountModal');
+}
+
+function loadBankAccount(id) {
+    const account = getBankAccount(id);
+    if (!account) return;
+    document.querySelector('#bankAccountModal .modal-title').textContent = 'Edit Bank Account';
+    document.querySelector('#bankAccountModal button[type="submit"]').textContent = 'Update Account';
+    document.getElementById('bankAccountId').value = account.id;
+    document.getElementById('bankAccountName').value = account.name;
+    document.getElementById('bankAccountType').value = account.type;
+    document.getElementById('bankAccountNumber').value = account.account_number || '';
+    document.getElementById('bankAccountBalance').value = formatAmount(account.balance);
+    showPosModal('bankAccountModal');
+}
+
+async function saveBankAccount(event) {
+    event.preventDefault();
+    const payload = {
+        id: document.getElementById('bankAccountId').value,
+        name: document.getElementById('bankAccountName').value,
+        type: document.getElementById('bankAccountType').value,
+        account_number: document.getElementById('bankAccountNumber').value,
+        balance: parseAmount(document.getElementById('bankAccountBalance').value),
+    };
+
+    await fetch(apiUrl + '/bank-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    hidePosModal('bankAccountModal');
+    await loadData();
+    renderBankAccounts();
+}
+
+async function deleteBankAccount(id) {
+    if (!confirm('Delete bank account?')) return;
+    await fetch(apiUrl + '/bank-accounts/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderBankAccounts();
 }
 
 async function saveCustomer(event) {

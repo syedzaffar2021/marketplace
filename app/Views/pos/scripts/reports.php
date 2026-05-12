@@ -93,12 +93,15 @@ function renderReportArea() {
     const totalPurchases = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.total), 0);
     const totalPurchasesPaid = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
     const totalPayments = (data.payments || []).reduce((carry, item) => carry + parseAmount(item.paid), 0);
+    const totalSalesPending = (data.sale || []).reduce((carry, item) => carry + parseAmount(item.remaining), 0);
+    const totalPurchasesPending = (data.purchase || []).reduce((carry, item) => carry + parseAmount(item.remaining), 0);
 
     document.getElementById('reportArea').innerHTML = `
         <div class="row mb-3">
-            <div class="col-md-4"><div class="alert alert-info">Sales Total: Rs ${formatAmount(totalSales)}</div></div>
-            <div class="col-md-4"><div class="alert alert-success">Purchases Total: Rs ${formatAmount(totalPurchases)}</div></div>
-            <div class="col-md-4"><div class="alert alert-warning">Payments Received: Rs ${formatAmount(totalPayments)}</div></div>
+            <div class="col-md-3"><div class="alert alert-info"><small>Sales Total</small><br>Rs ${formatAmount(totalSales)}</div></div>
+            <div class="col-md-3"><div class="alert alert-success"><small>Purchases Total</small><br>Rs ${formatAmount(totalPurchases)}</div></div>
+            <div class="col-md-3"><div class="alert alert-warning"><small>Payments Received</small><br>Rs ${formatAmount(totalPayments)}</div></div>
+            <div class="col-md-3"><div class="alert alert-danger"><small>Pending (Credit)</small><br>Rs ${formatAmount(totalSalesPending + totalPurchasesPending)}</div></div>
         </div>
         <div class="row mb-4">
             <div class="col-md-12">
@@ -111,7 +114,7 @@ function renderReportArea() {
                                 <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('sale')"><i class="fa-solid fa-download"></i>Download CSV</button>
                             </div>
                         </div>
-                        <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)}</p>
+                        <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)} | Pending: Rs ${formatAmount(totalSalesPending)}</p>
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Transactions</th><th>Customers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${salesPage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
@@ -131,7 +134,7 @@ function renderReportArea() {
                                 <button class="btn btn-sm btn-outline-success" onclick="downloadReportSection('purchase')"><i class="fa-solid fa-download"></i>Download CSV</button>
                             </div>
                         </div>
-                        <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)}</p>
+                        <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)} | Pending: Rs ${formatAmount(totalPurchasesPending)}</p>
                         <table class="table table-sm">
                             <thead><tr><th>Date</th><th>Transactions</th><th>Suppliers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${purchasePage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>

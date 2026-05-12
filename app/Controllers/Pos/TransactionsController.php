@@ -23,6 +23,7 @@ class TransactionsController extends BasePosController
                 customers.mobile as customer_mobile,
                 companies.name as company_name,
                 companies.contact as company_contact,
+                bank_accounts.name as bank_account_name,
                 (parent.total - (parent.paid + $subquery)) as remaining";
 
         if ($this->shouldPaginateApi()) {
@@ -31,6 +32,7 @@ class TransactionsController extends BasePosController
             $builder->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left');
             $builder->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left');
             $builder->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left');
+            $builder->join('bank_accounts', 'bank_accounts.id = pos_transactions.bank_account_id AND ' . $this->tenantSql('bank_accounts'), 'left');
 
             $type = trim((string) $this->request->getGet('type'));
             $customerId = $this->request->getGet('customer_id');
@@ -69,6 +71,7 @@ class TransactionsController extends BasePosController
                 ->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left')
                 ->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left')
                 ->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left')
+                ->join('bank_accounts', 'bank_accounts.id = pos_transactions.bank_account_id AND ' . $this->tenantSql('bank_accounts'), 'left')
                 ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
                 ->orderBy('date', 'DESC')
                 ->findAll()
@@ -87,6 +90,19 @@ class TransactionsController extends BasePosController
                 (int) $id
             )
         );
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function complete($id)
+    {
+        $transaction = $this->transactionModel->find($id);
+        if (! $transaction) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        $this->transactionModel->update($id, ['delivery_status' => 'completed']);
+        $this->logActivity('pre_booking_completed', sprintf('Pre-booking #%d was marked complete', (int) $id));
 
         return $this->response->setJSON(['success' => true]);
     }
@@ -129,6 +145,9 @@ class TransactionsController extends BasePosController
             $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
             if ($existingCustomer) {
                 $customerId = $existingCustomer['id'];
+                if (! empty($post['customer_name']) && $post['customer_name'] !== $existingCustomer['name']) {
+                    $this->customerModel->update($customerId, ['name' => $post['customer_name']]);
+                }
             } else {
                 $this->customerModel->insert([
                     'name' => $post['customer_name'],
@@ -155,7 +174,11 @@ class TransactionsController extends BasePosController
             'total' => $total,
             'paid' => $paid,
             'remaining' => $remaining,
+            'payment_method' => in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash',
+            'bank_account_id' => ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null,
             'pre_booking' => ! empty($post['pre_booking']) ? 1 : 0,
+            'delivery_status' => ! empty($post['pre_booking']) ? 'pending' : 'completed',
+            'transport_fee_paid' => ! empty($post['transport_fee_paid']) ? 1 : 0,
             'remarks' => $post['remarks'] ?? null,
             'delivery_date' => $post['delivery_date'] ?? null,
             'date' => date('Y-m-d H:i:s'),
@@ -194,11 +217,54 @@ class TransactionsController extends BasePosController
             }
         }
 
+        if ($paid > 0) {
+            $this->applyFinancialMovement($type, $paid, $data['payment_method'], $data['bank_account_id']);
+        }
+
         if ($type === 'sale' && ! empty($customerId) && ! $customerWasCreated) {
             // Balance is calculated dynamically from transactions.
         }
 
         return $this->response->setJSON(['success' => true]);
+    }
+
+    protected function applyFinancialMovement(string $type, float $amount, string $paymentMethod, ?int $bankAccountId): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        if ($paymentMethod === 'cash') {
+            $entryType = in_array($type, ['sale', 'payment_received'], true) ? 'credit' : 'debit';
+            $description = in_array($type, ['sale', 'payment_received'], true)
+                ? 'Cash received from sale or customer payment'
+                : 'Cash paid for purchase or supplier payment';
+
+            $this->pettyCashModel->insert([
+                'tenant_id' => $this->tenantId(),
+                'voucher_no' => null,
+                'transaction_date' => date('Y-m-d H:i:s'),
+                'description' => $description,
+                'type' => $entryType,
+                'amount' => $amount,
+                'category' => 'pos',
+            ]);
+            return;
+        }
+
+        if (! empty($bankAccountId)) {
+            $bankAccount = $this->bankAccountModel->find($bankAccountId);
+            if (! empty($bankAccount)) {
+                $newBalance = (float) $bankAccount['balance'];
+                if (in_array($type, ['sale', 'payment_received'], true)) {
+                    $newBalance += $amount;
+                } else {
+                    $newBalance -= $amount;
+                }
+
+                $this->bankAccountModel->update($bankAccountId, ['balance' => $newBalance]);
+            }
+        }
     }
 
     protected function storeCustomerPayment(array $post)
@@ -210,6 +276,9 @@ class TransactionsController extends BasePosController
 
         $customerId = $transaction['customer_id'];
         $paymentAmount = (float) ($post['paid'] ?? 0);
+        $paymentMethod = in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash';
+        $bankAccountId = ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null;
+
         $this->transactionModel->insert([
             'type' => $post['type'],
             'prev_transaction_id' => $transaction['id'] ?? null,
@@ -223,10 +292,14 @@ class TransactionsController extends BasePosController
             'total' => $transaction['total'] ?? null,
             'paid' => $paymentAmount,
             'remaining' => 0,
+            'payment_method' => $paymentMethod,
+            'bank_account_id' => $bankAccountId,
             'remarks' => $post['remarks'] ?? null,
             'delivery_date' => $post['delivery_date'] ?? null,
             'date' => date('Y-m-d H:i:s'),
         ]);
+
+        $this->applyFinancialMovement('payment_received', $paymentAmount, $paymentMethod, $bankAccountId);
 
         $customer = $this->customerModel->find($customerId);
         $this->logActivity('payment_received', sprintf('Payment received for customer "%s"', (string) ($customer['name'] ?? ('Customer #' . $customerId))));
@@ -242,6 +315,9 @@ class TransactionsController extends BasePosController
         }
 
         $paymentAmount = (float) ($post['paid'] ?? 0);
+        $paymentMethod = in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash';
+        $bankAccountId = ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null;
+
         $this->transactionModel->insert([
             'type' => $post['type'],
             'prev_transaction_id' => $transaction['id'] ?? null,
@@ -255,13 +331,17 @@ class TransactionsController extends BasePosController
             'total' => $transaction['total'] ?? null,
             'paid' => $paymentAmount,
             'remaining' => 0,
+            'payment_method' => $paymentMethod,
+            'bank_account_id' => $bankAccountId,
             'remarks' => $post['remarks'] ?? null,
             'delivery_date' => $post['delivery_date'] ?? null,
             'date' => date('Y-m-d H:i:s'),
         ]);
 
+        $this->applyFinancialMovement('advance_payment', $paymentAmount, $paymentMethod, $bankAccountId);
+
         $company = $this->companyModel->find($transaction['company_id']);
-        $this->logActivity('advance_payment', sprintf('Advance payment was recorded for supplier "%s"', (string) ($company['name'] ?? ('Supplier #' . $transaction['company_id']))));
+        $this->logActivity('advance_payment', sprintf('Purchase payment was recorded for supplier "%s"', (string) ($company['name'] ?? ('Supplier #' . $transaction['company_id']))));
 
         return $this->response->setJSON(['success' => true]);
     }

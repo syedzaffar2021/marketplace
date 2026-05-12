@@ -3,7 +3,7 @@ async function renderSale(type = 'sale') {
         document.getElementById('posContent').innerHTML = `
             <div class="card">
                 <div class="card-body">
-                    <h5>Advance Purchase Cart</h5>
+                    <h5>Purchase Cart</h5>
                     <div class="row">
                         <div class="col-lg-4">
                             <div class="form-group mb-3">
@@ -43,12 +43,31 @@ async function renderSale(type = 'sale') {
                             </div>
                             <button class="btn btn-outline-primary mb-3" onclick="addAdvanceItem()"><i class="fa-solid fa-cart-plus"></i>Add To Cart</button>
                             <div class="form-group mb-3">
+                                <label>Payment Type</label>
+                                <select class="form-control" id="advPaymentMethod" onchange="togglePurchaseBankAccount()">
+                                    <option value="cash">Cash</option>
+                                    <option value="bank">Bank</option>
+                                    <option value="easypaisa">Easypaisa</option>
+                                    <option value="jazzcash">JazzCash</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-3" id="advBankAccountArea" style="display:none;">
+                                <label>Payment Account</label>
+                                <select class="form-control" id="advBankAccount"><option value="">Select Account</option></select>
+                            </div>
+                            <div class="form-group mb-3">
                                 <label>Amount Paid (Advance)</label>
                                 <input type="number" class="form-control" id="advAmount" placeholder="Amount paid now" step="0.01" oninput="updateAdvanceTotals()">
                             </div>
                             <div class="form-group mb-3">
                                 <label>Expected Delivery Date</label>
                                 <input type="date" class="form-control" id="advDelivery">
+                            </div>
+                            <div class="form-group mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="advTransportFeePaid">
+                                    <label class="form-check-label" for="advTransportFeePaid">Transport Fee Paid</label>
+                                </div>
                             </div>
                             <div class="form-group mb-3">
                                 <label>Cart Total</label>
@@ -58,11 +77,11 @@ async function renderSale(type = 'sale') {
                                 <label>Remaining</label>
                                 <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
                             </div>
-                            <button class="btn btn-success" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Advance Purchase</button>
+                            <button class="btn btn-success" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Purchase</button>
                             <button class="btn btn-primary btn-sm" onclick="printSale('purchase')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                         </div>
                         <div class="col-lg-8">
-                            <h6>Advance Purchase Cart</h6>
+                            <h6>Purchase Cart</h6>
                             <div id="advanceCartArea" class="mb-4"></div>
                         </div>
                     </div>
@@ -73,6 +92,7 @@ async function renderSale(type = 'sale') {
         loadAdvProducts();
         renderAdvanceCart();
         updateAdvanceTotals();
+        togglePurchaseBankAccount();
         return;
     }
 
@@ -94,11 +114,27 @@ async function renderSale(type = 'sale') {
                         </div>` : ''}
                         <div class="form-group mb-3">
                             <label>Customer Name</label>
-                            <input type="text" class="form-control" id="saleCustomer" placeholder="Customer name">
+                            <input list="saleCustomerList" type="text" class="form-control" id="saleCustomer" placeholder="Customer name">
+                            <datalist id="saleCustomerList">
+                                ${state.customers.map(customer => `<option value="${customer.name}"></option>`).join('')}
+                            </datalist>
                         </div>
                         <div class="form-group mb-3">
                             <label>Mobile</label>
                             <input type="text" class="form-control" id="saleMobile" placeholder="03XXXXXXXXX">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Payment Type</label>
+                            <select class="form-control" id="salePaymentMethod" onchange="toggleSaleBankAccount()">
+                                <option value="cash">Cash</option>
+                                <option value="bank">Bank</option>
+                                <option value="easypaisa">Easypaisa</option>
+                                <option value="jazzcash">JazzCash</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-3" id="saleBankAccountArea" style="display:none;">
+                            <label>Payment Account</label>
+                            <select class="form-control" id="saleBankAccount"><option value="">Select Account</option></select>
                         </div>
                         <div class="form-group mb-3">
                             <label>Category</label>
@@ -166,6 +202,8 @@ async function renderSale(type = 'sale') {
     loadSaleProducts();
     renderSaleCart();
     calcRemaining();
+    updateCustomerAutoFill();
+    toggleSaleBankAccount();
     if (usesScanFirstProductFlow()) {
         document.getElementById('saleBarcode')?.focus();
     }
@@ -176,6 +214,56 @@ function toggleSaleDeliveryDate() {
     document.getElementById('saleDeliveryArea').style.display = isChecked ? 'block' : 'none';
 }
 
+function updateCustomerAutoFill() {
+    const input = document.getElementById('saleCustomer');
+    const mobileInput = document.getElementById('saleMobile');
+    if (!input || !mobileInput) return;
+
+    input.addEventListener('change', () => {
+        const value = input.value.trim().toLowerCase();
+        const customer = state.customers.find(c => c.name.trim().toLowerCase() === value || (c.mobile || '').trim() === value);
+        if (customer) {
+            input.value = customer.name || input.value;
+            mobileInput.value = customer.mobile || '';
+        }
+    });
+
+    mobileInput.addEventListener('change', () => {
+        const mobile = mobileInput.value.trim();
+        const customer = state.customers.find(c => (c.mobile || '').trim() === mobile);
+        if (customer) {
+            input.value = customer.name || '';
+        }
+    });
+}
+
+function toggleSaleBankAccount() {
+    const method = document.getElementById('salePaymentMethod')?.value || 'cash';
+    const area = document.getElementById('saleBankAccountArea');
+    const select = document.getElementById('saleBankAccount');
+    if (!area || !select) return;
+    if (method === 'cash') {
+        area.style.display = 'none';
+        return;
+    }
+    const accounts = getBankAccountsByType(method);
+    select.innerHTML = `<option value="">Select Account</option>${accounts.map(a => `<option value="${a.id}">${a.name}${a.account_number ? ' (' + a.account_number + ')' : ''}</option>`).join('')}`;
+    area.style.display = 'block';
+}
+
+function togglePurchaseBankAccount() {
+    const method = document.getElementById('advPaymentMethod')?.value || 'cash';
+    const area = document.getElementById('advBankAccountArea');
+    const select = document.getElementById('advBankAccount');
+    if (!area || !select) return;
+    if (method === 'cash') {
+        area.style.display = 'none';
+        return;
+    }
+    const accounts = getBankAccountsByType(method);
+    select.innerHTML = `<option value="">Select Account</option>${accounts.map(a => `<option value="${a.id}">${a.name}${a.account_number ? ' (' + a.account_number + ')' : ''}</option>`).join('')}`;
+    area.style.display = 'block';
+}
 
 async function renderRestaurantSale() {
     const groupedProducts = {
@@ -599,7 +687,10 @@ async function saveAdvancePurchase() {
         paid: parseAmount(document.getElementById('advAmount').value),
         total: parseAmount(document.getElementById('advCartTotal').value),
         remaining: parseAmount(document.getElementById('advRemaining').value),
-        delivery_date: document.getElementById('advDelivery').value || null
+        delivery_date: document.getElementById('advDelivery').value || null,
+        payment_method: document.getElementById('advPaymentMethod').value || 'cash',
+        bank_account_id: document.getElementById('advBankAccount').value || null,
+        transport_fee_paid: document.getElementById('advTransportFeePaid').checked ? 1 : 0
     };
 
     await fetch(apiUrl + '/transactions', {
@@ -628,7 +719,7 @@ function buildReceiptData(type, source) {
     }
 
     return {
-        title: 'Advance Purchase Receipt',
+        title: 'Purchase Receipt',
         partyLabel: 'Supplier',
         partyName: source.supplier || 'N/A',
         items: source.items || [],
@@ -667,7 +758,7 @@ function printSale(type) {
     }
 
     if (!advanceCart.length) {
-        alert('Add items to the advance purchase cart first.');
+        alert('Add items to the purchase cart first.');
         return;
     }
 
@@ -787,6 +878,11 @@ async function showEntityHistory(type, id) {
         printEntityHistory(type, id, transactions, entityName, title, totalPurchases, totalPaid);
     };
 
+    document.getElementById('whatsappHistoryModalBtn').onclick = () => {
+        const mobile = entity?.mobile || entity?.contact || '';
+        sendHistoryWhatsapp(type, entityName, mobile, transactions, totalPurchases, totalPaid);
+    };
+
     const modal = new bootstrap.Modal(document.getElementById('historyModal'));
     modal.show();
 }
@@ -838,6 +934,42 @@ ${renderReceiptBranding(title, formatSiteDate(new Date()), [
     printHtml(html);
 }
 
+function sendHistoryWhatsapp(type, entityName, mobile, transactions, totalPurchases, totalPaid) {
+    const normalizedMobile = normalizeWhatsappNumber(mobile);
+    if (!normalizedMobile) {
+        alert('Mobile number is missing or invalid.');
+        return;
+    }
+
+    const partyType = type === 'customer' ? 'Customer' : 'Supplier';
+    const totalLabel = type === 'customer' ? 'Total Sales' : 'Total Purchases';
+    
+    let message = `Assalam o Alaikum ${entityName}, here is your ${partyType} account summary:\n\n`;
+    
+    // Summary
+    message += `${totalLabel}: Rs ${formatAmount(totalPurchases)}\n`;
+    message += `Total Paid: Rs ${formatAmount(totalPaid)}\n`;
+    message += `Outstanding Balance: Rs ${formatAmount(totalPurchases - totalPaid)}\n\n`;
+    
+    // Brief Transaction List
+    if (transactions.length > 0) {
+        message += `Recent Transactions:\n`;
+        // Show last 10 transactions
+        const recent = transactions.slice(0, 10);
+        recent.forEach(tx => {
+            message += `${formatSiteDate(tx.date)} | ${tx.type.toUpperCase().replace(/_/g, ' ')} | Rs ${formatAmount(tx.paid)}\n`;
+        });
+        if (transactions.length > 10) {
+            message += `... and ${transactions.length - 10} more.\n`;
+        }
+    }
+    
+    message += `\nThank you for your business!`;
+
+    const whatsappUrl = `https://web.whatsapp.com/send?phone=${encodeURIComponent(normalizedMobile)}&text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, '_blank', 'noopener');
+}
+
 function printTransaction(id) {
     const tx = state.transactions.find(transaction => transaction.id == id);
     if (!tx) return;
@@ -848,7 +980,7 @@ function printTransaction(id) {
     const items = getTransactionItems(tx).length ? getTransactionItems(tx) : getTransactionItems(originalTx || {});
     if (tx.type === 'sale') {
         printHtml(generateReceiptHTML(buildReceiptData('sale', {
-            customer: getCustomer(tx.customer_id)?.name || 'N/A',
+            customer: tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in',
             items,
             total: tx.total,
             paid: tx.paid,
@@ -869,7 +1001,7 @@ function printTransaction(id) {
 
     if (tx.type === 'payment_received') {
         printHtml(generatePaymentReceiptHTML({
-            customer: getCustomer(tx.customer_id)?.name || 'N/A',
+            customer: tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in',
             items,
             total: tx.total,
             paid: tx.paid,
