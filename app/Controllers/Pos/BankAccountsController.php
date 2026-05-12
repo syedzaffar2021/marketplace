@@ -17,10 +17,12 @@ class BankAccountsController extends BasePosController
     public function index()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->checkPermission('pos.bank-accounts.view');
             return $this->posView('bank-accounts');
         }
 
         if ($this->request->getMethod() === 'POST') {
+            $this->checkPermission('pos.bank-accounts.manage');
             $post = $this->getJsonOrPost();
             $data = [
                 'name' => $post['name'] ?? null,
@@ -51,14 +53,17 @@ class BankAccountsController extends BasePosController
         }
 
         if ($this->shouldPaginateApi()) {
+            $this->checkPermission('pos.bank-accounts.view');
             return $this->paginatedResponse($builder, 'name');
         }
 
+        $this->checkPermission('pos.bank-accounts.view');
         return $this->response->setJSON($this->bankAccountModel->orderBy('name', 'ASC')->findAll());
     }
 
     public function delete($id)
     {
+        $this->checkPermission('pos.bank-accounts.manage');
         $account = $this->bankAccountModel->find($id);
         $this->bankAccountModel->delete($id);
         $this->logActivity('bank_account_deleted', sprintf('Bank account "%s" was deleted', (string) ($account['name'] ?? ('Account #' . $id))));

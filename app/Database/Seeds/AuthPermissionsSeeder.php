@@ -21,12 +21,13 @@ class AuthPermissionsSeeder extends Seeder
         $db = db_connect();
 
         try {
-            // Check if table exists (some Shield installs skip the table)
-            $tables = array_column($db->listTables(), 'Tables_in_' . $db->database);
-            if (! in_array('auth_permissions', $tables)) {
+            if (! $db->tableExists('auth_permissions')) {
                 echo "⚠️  auth_permissions table not found, skipping DB sync.\n";
                 return;
             }
+
+            $db->table('auth_permissions')->truncate();
+            echo "🧹 Truncated auth_permissions table.\n";
 
             foreach ($permissions as $key => $desc) {
                 $exists = $db->table('auth_permissions')

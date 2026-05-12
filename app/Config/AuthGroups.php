@@ -107,6 +107,57 @@ class AuthGroups extends ShieldAuthGroups
         'messages.delete'       => 'Can delete existing messages',
 
         'bolt.manage'           => 'Can Encrypt Files',
+
+        'pos.view'                  => 'Can access POS module',
+        'pos.dashboard.view'        => 'Can see POS Dashboard',
+        
+        'pos.products.view'         => 'Can view product details',
+        'pos.products.list'         => 'Can list products',
+        'pos.products.create'       => 'Can add products',
+        'pos.products.edit'         => 'Can edit products',
+        'pos.products.delete'       => 'Can delete products',
+
+        'pos.suppliers.view'        => 'Can view supplier details',
+        'pos.suppliers.list'        => 'Can list suppliers',
+        'pos.suppliers.create'      => 'Can add suppliers',
+        'pos.suppliers.edit'        => 'Can edit suppliers',
+        'pos.suppliers.delete'      => 'Can delete suppliers',
+
+        'pos.customers.view'        => 'Can view customer details',
+        'pos.customers.list'        => 'Can list customers',
+        'pos.customers.create'      => 'Can add customers',
+        'pos.customers.edit'        => 'Can edit customers',
+        'pos.customers.delete'      => 'Can delete customers',
+
+        'pos.bank-accounts.view'    => 'Can view bank account details',
+        'pos.bank-accounts.list'    => 'Can list bank accounts',
+        'pos.bank-accounts.create'  => 'Can add bank accounts',
+        'pos.bank-accounts.edit'    => 'Can edit bank accounts',
+        'pos.bank-accounts.delete'  => 'Can delete bank accounts',
+
+        'pos.sales.view'            => 'Can view sale details',
+        'pos.sales.list'            => 'Can list sales',
+        'pos.sales.create'          => 'Can create new sales',
+        'pos.sales.edit'            => 'Can edit sales',
+        'pos.sales.delete'          => 'Can delete/void sales',
+
+        'pos.purchases.view'        => 'Can view purchase details',
+        'pos.purchases.list'        => 'Can list purchases',
+        'pos.purchases.create'      => 'Can create new purchases',
+        'pos.purchases.edit'        => 'Can edit purchases',
+        'pos.purchases.delete'      => 'Can delete/void purchases',
+
+        'pos.transactions.view'     => 'Can view transaction details',
+        'pos.transactions.list'     => 'Can list all transactions',
+        'pos.transactions.delete'   => 'Can delete transactions',
+
+        'pos.reports.view'          => 'Can view POS reports',
+
+        'petty-cash.view'           => 'Can view petty cash details',
+        'petty-cash.list'           => 'Can list petty cash vouchers',
+        'petty-cash.create'         => 'Can add petty cash vouchers',
+        'petty-cash.edit'           => 'Can edit petty cash vouchers',
+        'petty-cash.delete'         => 'Can delete petty cash vouchers',
     ];
 
     /**
@@ -128,7 +179,8 @@ class AuthGroups extends ShieldAuthGroups
             'activity-log.view',
             'messages.*',
             'bolt.*',
-
+            'pos.*',
+            'petty-cash.*',
         ],
         'admin' => [
             'admin.access',
@@ -138,6 +190,8 @@ class AuthGroups extends ShieldAuthGroups
             'users.delete',
             'activity-log.view',
             'beta.access',
+            'pos.*',
+            'petty-cash.*',
         ],
         'developer' => [
             'admin.access',

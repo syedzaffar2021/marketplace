@@ -6,6 +6,7 @@ class ReportsController extends BasePosController
 {
     public function show($period = 'week')
     {
+        $this->checkPermission('pos.reports.view');
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
             $this->logActivity('report_viewed', sprintf('Report "%s" was viewed', (string) $period));
 

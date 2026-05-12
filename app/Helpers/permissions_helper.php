@@ -23,20 +23,38 @@ if (! function_exists('buildPermissionsTable')) {
             return '<div class="alert alert-warning text-center">User not found.</div>';
         }
 
-        $permissions = setting('AuthGroups.permissions') ?? [];
-
-        if (empty($permissions)) {
-            return '<div class="alert alert-info text-center">No permissions defined in AuthGroups config.</div>';
+        $db = \Config\Database::connect();
+        if ($db->tableExists('auth_permissions')) {
+            $perms = $db->table('auth_permissions')->get()->getResultArray();
+            $permissions = [];
+            foreach ($perms as $p) {
+                $permissions[$p['permission']] = $p['description'];
+            }
+        } else {
+            $permissions = setting('AuthGroups.permissions') ?? config('AuthGroups')->permissions;
         }
 
-        // Group permissions like "users.create", "users.delete" => users => [create, delete]
+        if (empty($permissions)) {
+            return '<div class="alert alert-info text-center">No permissions defined.</div>';
+        }
+
+        // Group permissions like "pos.products.view" => pos.products => [view]
         $grouped = [];
         foreach ($permissions as $key => $desc) {
-            [$module, $action] = explode('.', $key) + [null, null];
-            if ($module && $action) {
+            $parts = explode('.', $key);
+            if (count($parts) >= 2) {
+                $action = array_pop($parts);
+                $module = implode('.', $parts);
+                
                 $grouped[$module][] = [
                     'key'         => $key,
                     'action'      => $action,
+                    'description' => $desc,
+                ];
+            } else {
+                $grouped['_misc'][] = [
+                    'key'         => $key,
+                    'action'      => $key,
                     'description' => $desc,
                 ];
             }

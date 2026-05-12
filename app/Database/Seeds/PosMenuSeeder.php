@@ -77,18 +77,18 @@ class PosMenuSeeder extends Seeder
 
         // Child menu definitions
         $children = [
-            ['title' => 'POS Dashboard', 'route' => 'pos', 'icon' => 'fas fa-tachometer-alt', 'permission' => null, 'position' => 1],
-            ['title' => 'Products', 'route' => 'pos/products', 'icon' => 'fas fa-boxes', 'permission' => null, 'position' => 2],
-            ['title' => 'Suppliers', 'route' => 'pos/companies', 'icon' => 'fas fa-truck', 'permission' => null, 'position' => 3],
-            ['title' => 'Customers', 'route' => 'pos/customers', 'icon' => 'fas fa-users', 'permission' => null, 'position' => 4],
-            ['title' => 'Bank Accounts', 'route' => 'pos/bank-accounts', 'icon' => 'fas fa-university', 'permission' => null, 'position' => 5],
-            ['title' => 'Sale', 'route' => 'pos/sale', 'icon' => 'fas fa-shopping-cart', 'permission' => null, 'position' => 6],
-            ['title' => 'Purchase', 'route' => 'pos/purchase', 'icon' => 'fas fa-shopping-bag', 'permission' => null, 'position' => 7],
-            ['title' => 'Transactions', 'route' => 'pos/transactions', 'icon' => 'fas fa-receipt', 'permission' => null, 'position' => 8],
-            ['title' => 'Pending Payments', 'route' => 'pos/pending-payments', 'icon' => 'fas fa-clock', 'permission' => null, 'position' => 9],
-            ['title' => 'Pending Purchases', 'route' => 'pos/pending-purchases', 'icon' => 'fas fa-file-invoice-dollar', 'permission' => null, 'position' => 10],
-            ['title' => 'Petty Cash', 'route' => 'petty-cash', 'icon' => 'fas fa-wallet', 'permission' => null, 'position' => 11],
-            ['title' => 'Reports', 'route' => 'pos/report/today', 'icon' => 'fas fa-chart-line', 'permission' => null, 'position' => 12],
+            ['title' => 'POS Dashboard', 'route' => 'pos', 'icon' => 'fas fa-tachometer-alt', 'permission' => 'pos.dashboard.view', 'position' => 1],
+            ['title' => 'Products', 'route' => 'pos/products', 'icon' => 'fas fa-boxes', 'permission' => 'pos.products.view', 'position' => 2],
+            ['title' => 'Suppliers', 'route' => 'pos/companies', 'icon' => 'fas fa-truck', 'permission' => 'pos.suppliers.view', 'position' => 3],
+            ['title' => 'Customers', 'route' => 'pos/customers', 'icon' => 'fas fa-users', 'permission' => 'pos.customers.view', 'position' => 4],
+            ['title' => 'Bank Accounts', 'route' => 'pos/bank-accounts', 'icon' => 'fas fa-university', 'permission' => 'pos.bank-accounts.view', 'position' => 5],
+            ['title' => 'Sale', 'route' => 'pos/sale', 'icon' => 'fas fa-shopping-cart', 'permission' => 'pos.sale.create', 'position' => 6],
+            ['title' => 'Purchase', 'route' => 'pos/purchase', 'icon' => 'fas fa-shopping-bag', 'permission' => 'pos.purchase.create', 'position' => 7],
+            ['title' => 'Transactions', 'route' => 'pos/transactions', 'icon' => 'fas fa-receipt', 'permission' => 'pos.transactions.view', 'position' => 8],
+            ['title' => 'Pending Payments', 'route' => 'pos/pending-payments', 'icon' => 'fas fa-clock', 'permission' => 'pos.sale.view', 'position' => 9],
+            ['title' => 'Pending Purchases', 'route' => 'pos/pending-purchases', 'icon' => 'fas fa-file-invoice-dollar', 'permission' => 'pos.purchase.view', 'position' => 10],
+            ['title' => 'Petty Cash', 'route' => 'petty-cash', 'icon' => 'fas fa-wallet', 'permission' => 'petty-cash.view', 'position' => 11],
+            ['title' => 'Reports', 'route' => 'pos/report/today', 'icon' => 'fas fa-chart-line', 'permission' => 'pos.reports.view', 'position' => 12],
             ['title' => 'Activity Log', 'route' => 'activity-log', 'icon' => 'fas fa-history', 'permission' => 'activity-log.view', 'position' => 13],
         ];
 

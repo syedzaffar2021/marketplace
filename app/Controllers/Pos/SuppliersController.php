@@ -7,10 +7,12 @@ class SuppliersController extends BasePosController
     public function index()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->checkPermission('pos.suppliers.view');
             return $this->posView('companies');
         }
 
         if ($this->request->getMethod() === 'POST') {
+            $this->checkPermission('pos.suppliers.manage');
             $post = $this->getJsonOrPost();
             $data = [
                 'name' => $post['name'] ?? null,
@@ -38,6 +40,7 @@ class SuppliersController extends BasePosController
         $select = "companies.*, (companies.opening_total + $purchaseSubquery) as total_purchases, (companies.opening_paid + $paidSubquery) as total_paid, ((companies.opening_total + $purchaseSubquery) - (companies.opening_paid + $paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
+            $this->checkPermission('pos.suppliers.view');
             $builder = $this->companyModel->builder();
             $builder->select($select, false);
             $search = trim((string) $this->request->getGet('search'));
@@ -51,11 +54,13 @@ class SuppliersController extends BasePosController
             return $this->paginatedResponse($builder, 'id');
         }
 
+        $this->checkPermission('pos.suppliers.view');
         return $this->response->setJSON($this->companyModel->select($select, false)->orderBy('id', 'DESC')->findAll());
     }
 
     public function delete($id)
     {
+        $this->checkPermission('pos.suppliers.manage');
         $company = $this->companyModel->find($id);
         $this->companyModel->delete($id);
         $this->logActivity('supplier_deleted', sprintf('Supplier "%s" was deleted', (string) ($company['name'] ?? ('Supplier #' . $id))));

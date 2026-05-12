@@ -7,10 +7,12 @@ class CustomersController extends BasePosController
     public function index()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->checkPermission('pos.customers.view');
             return $this->posView('customers');
         }
 
         if ($this->request->getMethod() === 'POST') {
+            $this->checkPermission('pos.customers.manage');
             $post = $this->getJsonOrPost();
             $data = [
                 'name' => $post['name'] ?? null,
@@ -37,6 +39,7 @@ class CustomersController extends BasePosController
         $select = "customers.*, (customers.opening_total + $purchaseSubquery) as total_purchases, (customers.opening_paid + $paidSubquery) as total_paid, ((customers.opening_total + $purchaseSubquery) - (customers.opening_paid + $paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
+            $this->checkPermission('pos.customers.view');
             $builder = $this->customerModel->builder();
             $builder->select($select, false);
             $search = trim((string) $this->request->getGet('search'));
@@ -50,11 +53,13 @@ class CustomersController extends BasePosController
             return $this->paginatedResponse($builder, 'id');
         }
 
+        $this->checkPermission('pos.customers.view');
         return $this->response->setJSON($this->customerModel->select($select, false)->orderBy('id', 'DESC')->findAll());
     }
 
     public function delete($id)
     {
+        $this->checkPermission('pos.customers.manage');
         $customer = $this->customerModel->find($id);
         $this->customerModel->delete($id);
         $this->logActivity('customer_deleted', sprintf('Customer "%s" was deleted', (string) ($customer['name'] ?? ('Customer #' . $id))));

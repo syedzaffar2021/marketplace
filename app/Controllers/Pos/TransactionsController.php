@@ -7,10 +7,12 @@ class TransactionsController extends BasePosController
     public function index()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->checkPermission('pos.transactions.view');
             return $this->posView('transactions');
         }
 
         if ($this->request->getMethod() === 'POST') {
+            // Permission checked inside store()
             return $this->store();
         }
 
@@ -25,6 +27,8 @@ class TransactionsController extends BasePosController
                 companies.contact as company_contact,
                 bank_accounts.name as bank_account_name,
                 (parent.total - (parent.paid + $subquery)) as remaining";
+
+        $this->checkPermission('pos.transactions.view');
 
         if ($this->shouldPaginateApi()) {
             $builder = $this->transactionModel->builder();
@@ -81,6 +85,16 @@ class TransactionsController extends BasePosController
     public function delete($id)
     {
         $transaction = $this->transactionModel->find($id);
+        if (! $transaction) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Transaction not found.'], 404);
+        }
+
+        if (in_array($transaction['type'], ['sale', 'payment_received'], true)) {
+            $this->checkPermission('pos.sale.delete');
+        } else {
+            $this->checkPermission('pos.purchase.delete');
+        }
+
         $this->transactionModel->delete($id);
         $this->logActivity(
             'transaction_deleted',
@@ -111,6 +125,12 @@ class TransactionsController extends BasePosController
     {
         $post = $this->getJsonOrPost();
         $type = $post['type'] ?? null;
+
+        if (in_array($type, ['sale', 'payment_received'], true)) {
+            $this->checkPermission('pos.sale.create');
+        } else {
+            $this->checkPermission('pos.purchase.create');
+        }
 
         if ($type === 'payment_received' && ! empty($post['transaction_id'])) {
             $response = $this->storeCustomerPayment($post);

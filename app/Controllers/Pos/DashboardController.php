@@ -6,6 +6,7 @@ class DashboardController extends BasePosController
 {
     public function summary()
     {
+        $this->checkPermission('pos.dashboard.view');
         $lowStock = $this->productModel->builder()->where('stock <=', 20)->orderBy('stock', 'ASC')->get(5)->getResultArray();
 
         $transactions = $this->transactionModel

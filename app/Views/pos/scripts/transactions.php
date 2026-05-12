@@ -9,7 +9,10 @@ async function renderTransactions() {
                 const isSale = tx.type === 'sale';
                 const party = isSale ? (tx.customer_name || 'Walk-in') : (tx.company_name || 'N/A');
                 const deliveryInfo = tx.pre_booking ? `<small class="text-info">Booking: ${tx.delivery_date || 'N/A'}</small>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                const deleteBtn = (isSale ? can('pos.sale.delete') : can('pos.purchase.delete')) 
+                    ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id})"><i class="fa-solid fa-trash"></i></button>`
+                    : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${deleteBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}
@@ -34,7 +37,7 @@ async function renderSalesList() {
             <h5 class="mb-0">Sales</h5>
             <div>
                 <button class="btn btn-info btn-sm" onclick="togglePreBookingFilter('sale_list')"><i class="fa fa-filter"></i> ${preBookingOnly ? 'All' : 'Pre-Booking'}</button>
-                <button class="btn btn-success btn-sm" onclick="currentPanel='sale'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Sale</button>
+                ${can('pos.sale.create') ? `<button class="btn btn-success btn-sm" onclick="currentPanel='sale'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Sale</button>` : ''}
             </div>
         </div>
         ${renderTableControls('sale_list')}
@@ -48,11 +51,12 @@ async function renderSalesList() {
                     const status = tx.delivery_status || 'pending';
                     const statusBadge = status === 'completed' ? '<span class="badge bg-success">Completed</span>' : '<span class="badge bg-warning text-dark">Pending</span>';
                     deliveryBadge = `${statusBadge}<br><small>${tx.delivery_date || 'N/A'}</small>`;
-                    if (status === 'pending') {
+                    if (status === 'pending' && can('pos.sale.create')) {
                         completeBtn = `<button class="btn btn-success btn-sm" onclick="completePreBooking(${tx.id})"><i class="fa-solid fa-check"></i>Complete</button> `;
                     }
                 }
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
+                const delBtn = can('pos.sale.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="8">No sales found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('sale_list', result.pagination, filteredData.length, 'sales')}
@@ -87,14 +91,15 @@ async function renderPurchasesList() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Purchases</h5>
-            <button class="btn btn-success btn-sm" onclick="currentPanel='purchase'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Purchase</button>
+            ${can('pos.purchase.create') ? `<button class="btn btn-success btn-sm" onclick="currentPanel='purchase'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Purchase</button>` : ''}
         </div>
         ${renderTableControls('purchase_list')}
         <table class="table table-sm">
             <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_list', 'date')">Date ${getSortIcon('purchase_list', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_list', 'company_name')">Supplier ${getSortIcon('purchase_list', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_list', 'total')">Total ${getSortIcon('purchase_list', 'total')}</th><th style="cursor:pointer" onclick="handleSort('purchase_list', 'paid')">Paid ${getSortIcon('purchase_list', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_list', 'remaining')">Remaining ${getSortIcon('purchase_list', 'remaining')}</th><th>Actions</th></tr></thead>
             <tbody>${result.data.map(tx => {
                 const items = getTransactionItems(tx);
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> <button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchases-list')"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`;
+                const delBtn = can('pos.purchase.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchases-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="7">No purchases found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_list', result.pagination, result.data.length, 'purchases')}
@@ -113,9 +118,12 @@ async function renderPendingPayments() {
         <table class="table table-sm">
             <thead><tr><th style="cursor:pointer" onclick="handleSort('pending_payments', 'date')">Date ${getSortIcon('pending_payments', 'date')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'customer_name')">Customer ${getSortIcon('pending_payments', 'customer_name')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'customer_mobile')">Mobile ${getSortIcon('pending_payments', 'customer_mobile')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'total')">Total ${getSortIcon('pending_payments', 'total')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'paid')">Paid ${getSortIcon('pending_payments', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('pending_payments', 'remaining')">Remaining ${getSortIcon('pending_payments', 'remaining')}</th><th>Actions</th></tr></thead>
             <tbody>${result.data.map(tx => {
-                const payButton = parseAmount(tx.remaining) > 0
-                    ? `<button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
-                    : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
+                let payButton = '';
+                if (can('pos.sale.create')) {
+                    payButton = parseAmount(tx.remaining) > 0
+                        ? `<button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
+                        : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
+                }
                 return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || 'Walk-in'}</td><td>${tx.customer_mobile || '—'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
             }).join('') || '<tr><td colspan="8">No pending payments</td></tr>'}</tbody>
         </table>
@@ -212,9 +220,12 @@ async function renderPendingPurchases() {
             <thead><tr><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'date')">Date ${getSortIcon('pending_purchases', 'date')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'company_name')">Supplier ${getSortIcon('pending_purchases', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'total')">Total ${getSortIcon('pending_purchases', 'total')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'paid')">Paid ${getSortIcon('pending_purchases', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('pending_purchases', 'remaining')">Remaining ${getSortIcon('pending_purchases', 'remaining')}</th><th>Actions</th></tr></thead>
             <tbody>${pendingPurchasesPage.data.map(tx => {
                 const companyName = tx.company_name || getCompany(tx.company_id)?.name;
-                const payButton = parseAmount(tx.remaining) > 0
-                    ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
-                    : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
+                let payButton = '';
+                if (can('pos.purchase.create')) {
+                    payButton = parseAmount(tx.remaining) > 0
+                        ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
+                        : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
+                }
                 return `<tr><td>${formatSiteDate(tx.date)}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>

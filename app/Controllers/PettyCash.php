@@ -8,6 +8,11 @@ class PettyCash extends BaseController
 {
     public function index()
     {
+        if (! auth()->user()?->can('petty-cash.view')) {
+            session()->setFlashdata('accessDenied', 'You do not have permission to view petty cash.');
+            return redirect()->route('dashboard.index');
+        }
+
         $model = new PettyCashModel();
         $data['transactions'] = $model->orderBy('id', 'DESC')->findAll();
         $data['summary'] = $this->buildSummary($model);
@@ -17,6 +22,13 @@ class PettyCash extends BaseController
 
     public function list()
     {
+        if (! auth()->user()?->can('petty-cash.view')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'You do not have permission to view petty cash.',
+            ]);
+        }
+
         $model = new PettyCashModel();
 
         $paginate = $this->request->getGet('paginate');
@@ -65,6 +77,13 @@ class PettyCash extends BaseController
 
     public function store()
     {
+        if (! auth()->user()?->can('petty-cash.manage')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'You do not have permission to add petty cash vouchers.',
+            ]);
+        }
+
         $model = new PettyCashModel();
 
         $data = [

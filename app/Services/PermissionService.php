@@ -46,10 +46,20 @@ class PermissionService
     }
 
     /**
-     * Get all permissions (from config)
+     * Get all permissions (from config or DB)
      */
     public function getAllPermissions(): array
     {
+        $db = \Config\Database::connect();
+        if ($db->tableExists('auth_permissions')) {
+            $perms = $db->table('auth_permissions')->get()->getResultArray();
+            $data = [];
+            foreach ($perms as $p) {
+                $data[$p['permission']] = $p['description'];
+            }
+            return $data;
+        }
+
         return $this->authConfig->permissions;
     }
 

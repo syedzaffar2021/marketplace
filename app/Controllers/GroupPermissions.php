@@ -42,14 +42,18 @@ class GroupPermissions extends BaseController
         // Group by left side of "module.action"
         $grouped = [];
         foreach ($all as $key => $desc) {
-            [$module, $action] = explode('.', $key, 2) + [null, null];
-            $module = $module ?? '_misc';
+            $parts = explode('.', $key);
+            if (count($parts) >= 2) {
+                $module = implode('.', array_slice($parts, 0, -1));
+            } else {
+                $module = '_misc';
+            }
             $grouped[$module][$key] = $desc;
         }
 
         ksort($grouped);
 
-        return $this->response->setJSON($grouped);
+        return $this->response->setJSON($grouped)->setHeader('Cache-Control', 'no-store, max-age=0');
     }
 
     // Save selected permissions for a group (stores as overrides)

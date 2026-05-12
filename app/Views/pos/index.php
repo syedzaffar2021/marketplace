@@ -18,72 +18,116 @@
                 #posContent .btn-sm { font-size: 0.68rem; padding: 0.15rem 0.3rem; }
             }
         </style>
+        <?php
+            $user = auth()->user();
+            $can = function(string $perm) use ($user) {
+                return $user && $user->can($perm);
+            };
+        ?>
         <ul class="nav nav-tabs" id="posTabs" role="tablist" style="font-size: 0.9em;">
+            <?php if ($can('pos.dashboard.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="navDashboard" type="button" role="tab" aria-selected="true">
                     <i class="fa fa-tachometer-alt"></i> Dashboard
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.products.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navProducts" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-cubes"></i> Products
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.suppliers.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navCompanies" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-building"></i> Suppliers
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.customers.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navCustomers" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-users"></i> Customers
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.bank-accounts.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navBankAccounts" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-university"></i> Bank Accounts
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.sale.create')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navSale" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-shopping-cart"></i> Sale
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.sale.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navSalesList" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-list"></i> List Sales
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.purchase.create')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navPurchase" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-shopping-bag"></i> Purchase
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.purchase.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navPurchasesList" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-list"></i> List Purchases
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.transactions.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navTransactions" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-exchange-alt"></i> Transactions
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.sale.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navPendingPayments" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-clock"></i> Pending Payments
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.purchase.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navPendingPurchases" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-file-invoice-dollar"></i> Pending Purchases
                 </button>
             </li>
+            <?php endif; ?>
+
+            <?php if ($can('pos.reports.view')): ?>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="navReport" type="button" role="tab" aria-selected="false" tabindex="-1">
                     <i class="fa fa-chart-bar"></i> Reports
                 </button>
             </li>
+            <?php endif; ?>
         </ul>
         <div id="posContent" class="mt-3"></div>
 

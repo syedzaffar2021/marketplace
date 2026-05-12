@@ -39,7 +39,45 @@ abstract class BasePosController extends BaseController
             'initialPanel' => $initialPanel,
             'posType' => (string) (setting('Site.posType') ?? 'construction'),
             'siteName' => service('settingsService')->get('Site.siteName', 'Construction POS'),
+            'permissions' => $this->getUserPermissions(),
         ]);
+    }
+
+    protected function getUserPermissions(): array
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return [];
+        }
+
+        // Get all defined permissions to check against
+        $all = config(\Config\AuthGroups::class)->permissions;
+        $perms = [];
+        foreach (array_keys($all) as $p) {
+            if ($user->can($p)) {
+                $perms[] = $p;
+            }
+        }
+
+        return $perms;
+    }
+
+    protected function checkPermission(string $permission): void
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->can($permission)) {
+            if ($this->isApiRequest()) {
+                $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to perform this action.',
+                ])->send();
+                exit;
+            }
+
+            session()->setFlashdata('accessDenied', 'You do not have permission to view that page.');
+            header('Location: ' . site_url('dashboard'));
+            exit;
+        }
     }
 
     protected function logActivity(string $action, string $description): void

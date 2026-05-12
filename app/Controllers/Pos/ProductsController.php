@@ -9,10 +9,12 @@ class ProductsController extends BasePosController
     public function index()
     {
         if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->checkPermission('pos.products.view');
             return $this->posView('products');
         }
 
         if ($this->request->getMethod() === 'POST') {
+            $this->checkPermission('pos.products.manage');
             $post = $this->getJsonOrPost();
             $currentProduct = ! empty($post['id']) ? $this->productModel->find($post['id']) : null;
             $imagePath = $this->uploadProductImage($currentProduct);
@@ -40,6 +42,7 @@ class ProductsController extends BasePosController
         }
 
         if ($this->shouldPaginateApi()) {
+            $this->checkPermission('pos.products.view');
             $builder = $this->productModel->builder();
             $search = trim((string) $this->request->getGet('search'));
             if ($search !== '') {
@@ -53,11 +56,13 @@ class ProductsController extends BasePosController
             return $this->paginatedResponse($builder, 'id');
         }
 
+        $this->checkPermission('pos.products.view');
         return $this->response->setJSON($this->productModel->orderBy('id', 'DESC')->findAll());
     }
 
     public function delete($id)
     {
+        $this->checkPermission('pos.products.manage');
         $product = $this->productModel->find($id);
         $this->productModel->delete($id);
         $this->logActivity('product_deleted', sprintf('Product "%s" was deleted', (string) ($product['name'] ?? ('Product #' . $id))));

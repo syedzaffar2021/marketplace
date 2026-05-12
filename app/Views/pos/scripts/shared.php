@@ -4,6 +4,11 @@ const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'const
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
 const siteAddress = `<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>`;
 const siteLogo = '<?= esc((string) ($siteLogo ?? (setting('Site.siteLogo') ?? ''))) ?>';
+const userPermissions = <?= json_encode($permissions ?? []) ?>;
+
+function can(permission) {
+    return userPermissions.includes(permission);
+}
 let state = { products: [], companies: [], customers: [], bankAccounts: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];
