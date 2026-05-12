@@ -24,54 +24,56 @@ $routes->group('pos', [], static function ($routes) {
     // NOTE: No session filter so API-like calls (such as direct curl) work instantly.
     // Keep this in development if you are testing with cookie auth or non-auth clients.
     $routes->get('/', 'Pos::index');
-    $routes->get('dashboardSummary', 'Pos::dashboardSummary');
-    $routes->get('products', 'Pos::products');
-    $routes->post('products', 'Pos::products');
-    $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');
-    $routes->get('products/image/(:segment)', 'Pos::productImage/$1');
+    $routes->get('dashboardSummary', 'Pos\DashboardController::summary');
+    $routes->get('products', 'Pos\ProductsController::index');
+    $routes->post('products', 'Pos\ProductsController::index');
+    $routes->post('products/delete/(:num)', 'Pos\ProductsController::delete/$1');
+    $routes->get('products/image/(:segment)', 'Pos\ProductsController::image/$1');
 
-    $routes->get('companies', 'Pos::companies');
-    $routes->post('companies', 'Pos::companies');
-    $routes->post('companies/delete/(:num)', 'Pos::companyDelete/$1');
+    $routes->get('companies', 'Pos\SuppliersController::index');
+    $routes->post('companies', 'Pos\SuppliersController::index');
+    $routes->post('companies/delete/(:num)', 'Pos\SuppliersController::delete/$1');
 
-    $routes->get('customers', 'Pos::customers');
-    $routes->post('customers', 'Pos::customers');
-    $routes->post('customers/delete/(:num)', 'Pos::customerDelete/$1');
+    $routes->get('customers', 'Pos\CustomersController::index');
+    $routes->post('customers', 'Pos\CustomersController::index');
+    $routes->post('customers/delete/(:num)', 'Pos\CustomersController::delete/$1');
 
     $routes->get('sale', 'Pos::sale');
+    $routes->get('sales', 'Pos::salesList');
     $routes->get('purchase', 'Pos::purchase');
+    $routes->get('purchases', 'Pos::purchasesList');
 
-    $routes->get('transactions', 'Pos::transactions');
-    $routes->post('transactions', 'Pos::transactions');
-    $routes->post('transactions/delete/(:num)', 'Pos::transactionDelete/$1');
+    $routes->get('transactions', 'Pos\TransactionsController::index');
+    $routes->post('transactions', 'Pos\TransactionsController::index');
+    $routes->post('transactions/delete/(:num)', 'Pos\TransactionsController::delete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
     $routes->get('pending-purchases', 'Pos::pendingPurchases');
-    $routes->get('report/(:segment)', 'Pos::report/$1');
+    $routes->get('report/(:segment)', 'Pos\ReportsController::show/$1');
 });
 
 // Public API for easy cURL testing (no session required). ONLY for local/dev.
 $routes->group('api/pos', [], static function ($routes) {
-    $routes->get('seed', 'Pos::seedAsmashahData');
-    $routes->get('dashboardSummary', 'Pos::dashboardSummary');
-    $routes->get('products', 'Pos::products');
-    $routes->post('products', 'Pos::products');
-    $routes->post('products/delete/(:num)', 'Pos::productDelete/$1');
-    $routes->get('products/image/(:segment)', 'Pos::productImage/$1');
+    $routes->get('seed', 'Pos\SeedController::asmashah');
+    $routes->get('dashboardSummary', 'Pos\DashboardController::summary');
+    $routes->get('products', 'Pos\ProductsController::index');
+    $routes->post('products', 'Pos\ProductsController::index');
+    $routes->post('products/delete/(:num)', 'Pos\ProductsController::delete/$1');
+    $routes->get('products/image/(:segment)', 'Pos\ProductsController::image/$1');
 
-    $routes->get('companies', 'Pos::companies');
-    $routes->post('companies', 'Pos::companies');
-    $routes->post('companies/delete/(:num)', 'Pos::companyDelete/$1');
+    $routes->get('companies', 'Pos\SuppliersController::index');
+    $routes->post('companies', 'Pos\SuppliersController::index');
+    $routes->post('companies/delete/(:num)', 'Pos\SuppliersController::delete/$1');
 
-    $routes->get('customers', 'Pos::customers');
-    $routes->post('customers', 'Pos::customers');
-    $routes->post('customers/delete/(:num)', 'Pos::customerDelete/$1');
+    $routes->get('customers', 'Pos\CustomersController::index');
+    $routes->post('customers', 'Pos\CustomersController::index');
+    $routes->post('customers/delete/(:num)', 'Pos\CustomersController::delete/$1');
 
-    $routes->get('transactions', 'Pos::transactions');
-    $routes->post('transactions', 'Pos::transactions');
-    $routes->post('transactions/delete/(:num)', 'Pos::transactionDelete/$1');
+    $routes->get('transactions', 'Pos\TransactionsController::index');
+    $routes->post('transactions', 'Pos\TransactionsController::index');
+    $routes->post('transactions/delete/(:num)', 'Pos\TransactionsController::delete/$1');
     $routes->get('pending-payments', 'Pos::pendingPayments');
     $routes->get('pending-purchases', 'Pos::pendingPurchases');
-    $routes->get('report/(:segment)', 'Pos::report/$1');
+    $routes->get('report/(:segment)', 'Pos\ReportsController::show/$1');
 });
 
 $routes->group('category', ['filter' => 'session'], static function ($routes) {

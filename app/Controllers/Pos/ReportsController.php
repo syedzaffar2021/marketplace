@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Controllers\Pos;
+
+class ReportsController extends BasePosController
+{
+    public function show($period = 'week')
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            $this->logActivity('report_viewed', sprintf('Report "%s" was viewed', (string) $period));
+
+            return $this->posView('report');
+        }
+
+        $customerId = $this->request->getGet('customer_id');
+        $companyId = $this->request->getGet('company_id');
+        $db = \Config\Database::connect();
+
+        $saleBuilder = $db->table('pos_transactions')->where('type', 'sale');
+        $purchaseBuilder = $db->table('pos_transactions')->whereIn('type', ['purchase', 'advance_purchase']);
+        $paymentBuilder = $db->table('pos_transactions')->where('type', 'payment_received');
+        $tenantId = $this->tenantId();
+
+        foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
+            $this->transactionModel->applyPeriodFilter($builder, $period);
+            if ($tenantId !== null) {
+                $builder->where('tenant_id', $tenantId);
+            }
+            if ($customerId) {
+                $builder->where('customer_id', $customerId);
+            }
+            if ($companyId) {
+                $builder->where('company_id', $companyId);
+            }
+        }
+
+        return $this->response->setJSON([
+            'sale' => $saleBuilder->get()->getResultArray(),
+            'purchase' => $purchaseBuilder->get()->getResultArray(),
+            'payments' => $paymentBuilder->get()->getResultArray(),
+        ]);
+    }
+}

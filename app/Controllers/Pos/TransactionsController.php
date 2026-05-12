@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Controllers\Pos;
+
+class TransactionsController extends BasePosController
+{
+    public function index()
+    {
+        if ($this->request->getMethod() === 'GET' && ! $this->isApiRequest()) {
+            return $this->posView('transactions');
+        }
+
+        if ($this->request->getMethod() === 'POST') {
+            return $this->store();
+        }
+
+        $subquery = "(SELECT COALESCE(SUM(p2.paid), 0)
+              FROM pos_transactions p2
+              WHERE p2.prev_transaction_id = parent.id AND {$this->tenantSql('p2')})";
+
+        $select = "pos_transactions.*,
+                customers.name as customer_name,
+                customers.mobile as customer_mobile,
+                companies.name as company_name,
+                companies.contact as company_contact,
+                (parent.total - (parent.paid + $subquery)) as remaining";
+
+        if ($this->shouldPaginateApi()) {
+            $builder = $this->transactionModel->builder();
+            $builder->select($select, false);
+            $builder->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left');
+            $builder->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left');
+            $builder->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left');
+
+            $type = trim((string) $this->request->getGet('type'));
+            $customerId = $this->request->getGet('customer_id');
+            $companyId = $this->request->getGet('company_id');
+            $remainingOnly = $this->request->getGet('remaining_only') === '1';
+
+            if ($type !== '') {
+                $builder->where('pos_transactions.type', $type);
+            }
+            if ($customerId) {
+                $builder->where('pos_transactions.customer_id', $customerId);
+            }
+            if ($companyId) {
+                $builder->where('pos_transactions.company_id', $companyId);
+            }
+            if ($remainingOnly) {
+                $builder->where("(pos_transactions.total - (pos_transactions.paid + $subquery)) >", 0, false);
+            }
+
+            $search = trim((string) $this->request->getGet('search'));
+            if ($search !== '') {
+                $builder->groupStart()
+                    ->like('customers.name', $search)
+                    ->orLike('customers.mobile', $search)
+                    ->orLike('companies.name', $search)
+                    ->orLike('pos_transactions.items', $search)
+                ->groupEnd();
+            }
+
+            return $this->paginatedResponse($builder, 'date');
+        }
+
+        return $this->response->setJSON(
+            $this->transactionModel
+                ->select($select, false)
+                ->join('pos_transactions as parent', 'parent.id = COALESCE(pos_transactions.prev_transaction_id, pos_transactions.id) AND ' . $this->tenantSql('parent'), 'left')
+                ->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left')
+                ->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left')
+                ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
+                ->orderBy('date', 'DESC')
+                ->findAll()
+        );
+    }
+
+    public function delete($id)
+    {
+        $transaction = $this->transactionModel->find($id);
+        $this->transactionModel->delete($id);
+        $this->logActivity(
+            'transaction_deleted',
+            sprintf(
+                '%s transaction #%d was deleted',
+                ucwords(str_replace('_', ' ', (string) ($transaction['type'] ?? 'Unknown'))),
+                (int) $id
+            )
+        );
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    protected function store()
+    {
+        $post = $this->getJsonOrPost();
+        $type = $post['type'] ?? null;
+
+        if ($type === 'payment_received' && ! empty($post['transaction_id'])) {
+            $response = $this->storeCustomerPayment($post);
+            if ($response) {
+                return $response;
+            }
+        }
+
+        if ($type === 'advance_payment' && ! empty($post['transaction_id'])) {
+            $response = $this->storeSupplierPayment($post);
+            if ($response) {
+                return $response;
+            }
+        }
+
+        $items = $this->normalizeTransactionItems($post, $type);
+        $qty = 0.0;
+        foreach ($items as $item) {
+            $qty += (float) ($item['quantity'] ?? 0);
+        }
+
+        $total = ! empty($items)
+            ? array_reduce($items, static fn (float $carry, array $item): float => $carry + (float) ($item['total'] ?? 0), 0.0)
+            : (float) ($post['total'] ?? 0);
+        $paid = (float) ($post['paid'] ?? 0);
+        $remaining = ($total - $paid);
+        $firstItem = $items[0] ?? null;
+        $customerId = $post['customer_id'] ?? null;
+        $customerWasCreated = false;
+
+        if ($type === 'sale' && empty($customerId) && ! empty($post['customer_name']) && ! empty($post['customer_mobile'])) {
+            $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
+            if ($existingCustomer) {
+                $customerId = $existingCustomer['id'];
+            } else {
+                $this->customerModel->insert([
+                    'name' => $post['customer_name'],
+                    'mobile' => $post['customer_mobile'],
+                    'total_purchases' => $total,
+                    'total_paid' => $paid,
+                    'balance' => $remaining,
+                ]);
+                $customerId = $this->customerModel->getInsertID();
+                $customerWasCreated = true;
+                $this->logActivity('customer_created', sprintf('Customer "%s" was created during sale', (string) $post['customer_name']));
+            }
+        }
+
+        $data = [
+            'type' => $type,
+            'product_id' => $firstItem['product_id'] ?? ($post['product_id'] ?? null),
+            'company_id' => $post['company_id'] ?? null,
+            'customer_id' => $customerId,
+            'quantity' => $qty,
+            'unit' => $firstItem['unit'] ?? ($post['unit'] ?? null),
+            'rate' => (float) ($firstItem['rate'] ?? ($post['rate'] ?? 0)),
+            'items' => ! empty($items) ? json_encode($items) : null,
+            'total' => $total,
+            'paid' => $paid,
+            'remaining' => $remaining,
+            'pre_booking' => ! empty($post['pre_booking']) ? 1 : 0,
+            'remarks' => $post['remarks'] ?? null,
+            'delivery_date' => $post['delivery_date'] ?? null,
+            'date' => date('Y-m-d H:i:s'),
+        ];
+
+        $this->transactionModel->insert($data);
+        $transactionType = (string) $type;
+        $action = match ($transactionType) {
+            'sale' => 'sale_created',
+            'purchase' => 'purchase_created',
+            'advance_purchase' => 'advance_purchase_created',
+            default => 'transaction_created',
+        };
+        $this->logActivity(
+            $action,
+            sprintf(
+                '%s was recorded with total %.2f%s',
+                ucwords(str_replace('_', ' ', $transactionType)),
+                $total,
+                $this->describeTransactionParty(
+                    ! empty($customerId) ? (int) $customerId : null,
+                    ! empty($post['company_id']) ? (int) $post['company_id'] : null
+                )
+            )
+        );
+
+        foreach ($items as $item) {
+            if ($type === 'sale' && ! empty($item['product_id'])) {
+                $this->productModel->adjustStock((int) $item['product_id'], -(float) $item['quantity']);
+            }
+            if ($type === 'purchase' && ! empty($item['product_id'])) {
+                $this->productModel->adjustStock((int) $item['product_id'], (float) $item['quantity']);
+            }
+            if ($type === 'advance_purchase' && ! empty($item['product_id'])) {
+                $this->productModel->adjustStock((int) $item['product_id'], (float) $item['quantity']);
+            }
+        }
+
+        if ($type === 'sale' && ! empty($customerId) && ! $customerWasCreated) {
+            // Balance is calculated dynamically from transactions.
+        }
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    protected function storeCustomerPayment(array $post)
+    {
+        $transaction = $this->transactionModel->find($post['transaction_id']);
+        if (! $transaction || empty($transaction['customer_id'])) {
+            return null;
+        }
+
+        $customerId = $transaction['customer_id'];
+        $paymentAmount = (float) ($post['paid'] ?? 0);
+        $this->transactionModel->insert([
+            'type' => $post['type'],
+            'prev_transaction_id' => $transaction['id'] ?? null,
+            'product_id' => $transaction['product_id'] ?? null,
+            'company_id' => $transaction['company_id'] ?? null,
+            'customer_id' => $customerId,
+            'quantity' => $transaction['quantity'] ?? null,
+            'unit' => $transaction['unit'] ?? null,
+            'rate' => (float) ($transaction['rate'] ?? 0),
+            'items' => $transaction['items'] ?? null,
+            'total' => $transaction['total'] ?? null,
+            'paid' => $paymentAmount,
+            'remaining' => 0,
+            'remarks' => $post['remarks'] ?? null,
+            'delivery_date' => $post['delivery_date'] ?? null,
+            'date' => date('Y-m-d H:i:s'),
+        ]);
+
+        $customer = $this->customerModel->find($customerId);
+        $this->logActivity('payment_received', sprintf('Payment received for customer "%s"', (string) ($customer['name'] ?? ('Customer #' . $customerId))));
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Payment received successfully.']);
+    }
+
+    protected function storeSupplierPayment(array $post)
+    {
+        $transaction = $this->transactionModel->find($post['transaction_id']);
+        if (! $transaction || empty($transaction['company_id'])) {
+            return null;
+        }
+
+        $paymentAmount = (float) ($post['paid'] ?? 0);
+        $this->transactionModel->insert([
+            'type' => $post['type'],
+            'prev_transaction_id' => $transaction['id'] ?? null,
+            'product_id' => $transaction['product_id'] ?? null,
+            'company_id' => $transaction['company_id'] ?? null,
+            'customer_id' => $transaction['customer_id'] ?? null,
+            'quantity' => $transaction['quantity'] ?? null,
+            'unit' => $transaction['unit'] ?? null,
+            'rate' => (float) ($transaction['rate'] ?? 0),
+            'items' => $transaction['items'] ?? null,
+            'total' => $transaction['total'] ?? null,
+            'paid' => $paymentAmount,
+            'remaining' => 0,
+            'remarks' => $post['remarks'] ?? null,
+            'delivery_date' => $post['delivery_date'] ?? null,
+            'date' => date('Y-m-d H:i:s'),
+        ]);
+
+        $company = $this->companyModel->find($transaction['company_id']);
+        $this->logActivity('advance_payment', sprintf('Advance payment was recorded for supplier "%s"', (string) ($company['name'] ?? ('Supplier #' . $transaction['company_id']))));
+
+        return $this->response->setJSON(['success' => true]);
+    }
+}

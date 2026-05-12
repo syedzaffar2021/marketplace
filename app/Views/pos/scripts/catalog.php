@@ -1,0 +1,379 @@
+async function renderDashboard() {
+    const resp = await fetch(`${apiUrl}/dashboardSummary`);
+    const summary = await resp.json();
+    const lowStockProducts = summary.low_stock || [];
+    const topSellingProducts = summary.top_sales || [];
+    const topPurchasedProducts = summary.top_purchases || [];
+
+    document.getElementById('posContent').innerHTML = `
+        <div class="row">
+            <div class="col-md-4">
+                <h5>Low Stock Products</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Stock</th><th>Unit</th></tr></thead>
+                    <tbody>${lowStockProducts.map(product => `<tr><td>${product.name}</td><td>${formatAmount(product.stock)}</td><td>${product.unit}</td></tr>`).join('') || '<tr><td colspan="3">No low stock products</td></tr>'}</tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <h5>Top Selling Products</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
+                    <tbody>${topSellingProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No sales yet</td></tr>'}</tbody>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <h5>Top Purchases</h5>
+                <table class="table table-sm">
+                    <thead><tr><th>Name</th><th>Qty</th><th>Total</th></tr></thead>
+                    <tbody>${topPurchasedProducts.map(item => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>Rs ${formatAmount(item.total)}</td></tr>`).join('') || '<tr><td colspan="3">No purchases yet</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+async function renderProducts() {
+    const result = await fetchServerPage('/products', 'products');
+    const showBarcodeImage = supportsBarcodeMediaFields();
+
+    document.getElementById('posContent').innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Products</h5>
+            <button class="btn btn-success btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add Product</button>
+        </div>
+        <div>
+                ${renderTableControls('products')}
+                <table class="table table-sm">
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
+                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td><button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button></td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
+                </table>
+                ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
+        </div>
+        <div class="modal" id="productModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form id="productForm" onsubmit="saveProduct(event)">
+                        <div class="modal-header">
+                            <h5 class="modal-title">${currentEditProductId ? 'Edit' : 'Add'} Product</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="productId">
+                            ${showBarcodeImage ? `<div class="form-group mb-2"><label>Barcode / SKU</label><input type="text" class="form-control" id="productBarcode" placeholder="Scan or type barcode"></div>` : ''}
+                            <div class="form-group mb-2"><label>Name</label><input type="text" class="form-control" id="productName" required></div>
+                            <div class="form-group mb-2"><label>Category</label><input type="text" class="form-control" id="productCategory" required></div>
+                            <div class="form-group mb-2"><label>Unit</label><input type="text" class="form-control" id="productUnit" required></div>
+                            <div class="form-group mb-2"><label>Stock</label><input type="number" class="form-control" id="productStock" step="0.01" value="0"></div>
+                            <div class="form-group mb-2"><label>Cost Rate</label><input type="number" class="form-control" id="productCost" step="0.01" value="0"></div>
+                            <div class="form-group mb-2"><label>Sale Rate</label><input type="number" class="form-control" id="productSale" step="0.01" value="0"></div>
+                            ${showBarcodeImage ? `<div class="form-group mb-3"><label>Product Image</label><input type="file" class="form-control mb-1" id="productImage" accept="image/*" onchange="previewProductImage(event)"><div id="productImagePreview" style="max-height:100px;overflow:hidden;"></div></div>` : ''}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-success">${currentEditProductId ? 'Update' : 'Save'} Product</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+
+async function renderCompanies() {
+    const result = await fetchServerPage('/companies', 'companies');
+
+    document.getElementById('posContent').innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Supplier List</h5>
+            <button class="btn btn-success btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add Supplier</button>
+        </div>
+        <div>
+                ${renderTableControls('companies')}
+                <table class="table table-sm">
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('companies', 'id')">ID ${getSortIcon('companies', 'id')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'name')">Name ${getSortIcon('companies', 'name')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'contact')">Contact ${getSortIcon('companies', 'contact')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_purchases')">Total Purchase ${getSortIcon('companies', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_paid')">Paid ${getSortIcon('companies', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'balance')">Balance ${getSortIcon('companies', 'balance')}</th><th>Action</th></tr></thead>
+                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="7">No suppliers found</td></tr>'}</tbody>
+                </table>
+                ${buildPaginationHtml('companies', result.pagination, result.data.length, 'suppliers')}
+        </div>
+        <div class="modal" id="companyModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form id="companyForm" onsubmit="saveCompany(event)">
+                        <div class="modal-header">
+                            <h5 class="modal-title">${currentEditCompanyId ? 'Edit' : 'Add'} Supplier</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="companyId">
+                            <div class="form-group mb-2"><label>Company Name</label><input type="text" class="form-control" id="companyName" required></div>
+                            <div class="form-group mb-2"><label>Contact</label><input type="text" class="form-control" id="companyContact"></div>
+                            <div class="form-group mb-3"><label>Address</label><input type="text" class="form-control" id="companyAddress"></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-success">${currentEditCompanyId ? 'Update' : 'Save'} Supplier</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    `;
+}
+async function renderCustomers() {
+    const result = await fetchServerPage('/customers', 'customers');
+    document.getElementById('posContent').innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="mb-0">Customer List</h5>
+            <button class="btn btn-success btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add Customer</button>
+        </div>
+        <div>
+                ${renderTableControls('customers')}
+                <table class="table table-sm">
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
+                </table>
+                ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
+        </div>
+        <div class="modal" id="customerModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form id="customerForm" onsubmit="saveCustomer(event)">
+                        <div class="modal-header">
+                            <h5 class="modal-title">${currentEditCustomerId ? 'Edit' : 'Add'} Customer</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="custId">
+                            <div class="form-group mb-3"><label>Name</label><input class="form-control" id="custName" placeholder="Name" required></div>
+                            <div class="form-group mb-3"><label>Mobile</label><input class="form-control" id="custMobile" placeholder="Mobile" required></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button class="btn btn-success" type="submit">${currentEditCustomerId ? 'Update' : 'Save'} Customer</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function showPosModal(id) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    if (window.bootstrap?.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(element).show();
+        return;
+    }
+    element.style.display = 'block';
+    element.classList.add('show');
+}
+
+function hidePosModal(id) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    if (window.bootstrap?.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(element).hide();
+        return;
+    }
+    element.classList.remove('show');
+    element.style.display = 'none';
+}
+
+function openProductForm() {
+    currentEditProductId = null;
+    document.getElementById('productForm')?.reset();
+    document.getElementById('productId').value = '';
+    updateProductImagePreview('');
+    document.querySelector('#productModal .modal-title').textContent = 'Add Product';
+    document.querySelector('#productModal button[type="submit"]').textContent = 'Save Product';
+    showPosModal('productModal');
+}
+
+function openCompanyForm() {
+    currentEditCompanyId = null;
+    document.getElementById('companyForm')?.reset();
+    document.getElementById('companyId').value = '';
+    document.querySelector('#companyModal .modal-title').textContent = 'Add Supplier';
+    document.querySelector('#companyModal button[type="submit"]').textContent = 'Save Supplier';
+    showPosModal('companyModal');
+}
+
+function openCustomerForm() {
+    currentEditCustomerId = null;
+    document.getElementById('customerForm')?.reset();
+    document.getElementById('custId').value = '';
+    document.querySelector('#customerModal .modal-title').textContent = 'Add Customer';
+    document.querySelector('#customerModal button[type="submit"]').textContent = 'Save Customer';
+    showPosModal('customerModal');
+}
+
+async function saveCustomer(event) {
+    event.preventDefault();
+    const payload = {
+        id: document.getElementById('custId').value,
+        name: document.getElementById('custName').value,
+        mobile: document.getElementById('custMobile').value
+    };
+
+    await fetch(apiUrl + '/customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    currentEditCustomerId = null;
+    hidePosModal('customerModal');
+    await loadData();
+    renderCustomers();
+}
+
+function loadCustomer(id) {
+    const customer = getCustomer(id);
+    if (!customer) return;
+    currentEditCustomerId = customer.id;
+    document.querySelector('#customerModal .modal-title').textContent = 'Edit Customer';
+    document.querySelector('#customerModal button[type="submit"]').textContent = 'Update Customer';
+    document.getElementById('custId').value = customer.id;
+    document.getElementById('custName').value = customer.name;
+    document.getElementById('custMobile').value = customer.mobile;
+    showPosModal('customerModal');
+}
+
+async function deleteCustomer(id) {
+    if (!confirm('Delete customer?')) return;
+    await fetch(apiUrl + '/customers/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderCustomers();
+}
+
+async function saveProduct(event) {
+    event.preventDefault();
+    const formData = new FormData();
+    formData.set('id', document.getElementById('productId').value);
+    formData.set('barcode', document.getElementById('productBarcode')?.value || '');
+    formData.set('name', document.getElementById('productName').value);
+    formData.set('category', document.getElementById('productCategory').value);
+    formData.set('unit', document.getElementById('productUnit').value);
+    formData.set('stock', document.getElementById('productStock').value);
+    formData.set('cost_rate', document.getElementById('productCost').value);
+    formData.set('sale_rate', document.getElementById('productSale').value);
+
+    const imageFile = document.getElementById('productImage')?.files?.[0];
+    if (imageFile) {
+        formData.set('image_file', imageFile);
+    }
+
+    await fetch(apiUrl + '/products', {
+        method: 'POST',
+        body: formData
+    });
+
+    currentEditProductId = null;
+    hidePosModal('productModal');
+    await loadData();
+    renderProducts();
+}
+
+function loadProduct(id) {
+    const product = getProduct(id);
+    if (!product) return;
+    currentEditProductId = product.id;
+    document.querySelector('#productModal .modal-title').textContent = 'Edit Product';
+    document.querySelector('#productModal button[type="submit"]').textContent = 'Update Product';
+    document.getElementById('productId').value = product.id;
+    if (document.getElementById('productBarcode')) document.getElementById('productBarcode').value = product.barcode || '';
+    document.getElementById('productName').value = product.name;
+    document.getElementById('productCategory').value = product.category;
+    document.getElementById('productUnit').value = product.unit;
+    document.getElementById('productStock').value = product.stock;
+    document.getElementById('productCost').value = product.cost_rate;
+    document.getElementById('productSale').value = product.sale_rate;
+    if (document.getElementById('productImage')) document.getElementById('productImage').value = '';
+    updateProductImagePreview(getProductImageUrl(product.image || ''));
+    showPosModal('productModal');
+}
+
+function resetProductForm() {
+    currentEditProductId = null;
+    renderProducts();
+}
+
+function updateProductImagePreview(src) {
+    const preview = document.getElementById('productImagePreview');
+    if (!preview) return;
+
+    if (!src) {
+        preview.innerHTML = '';
+        return;
+    }
+
+    preview.innerHTML = `<img src="${src}" style="max-height:100px; max-width:100%; object-fit:contain;">`;
+}
+
+function previewProductImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+        updateProductImagePreview('');
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = e => updateProductImagePreview(e.target?.result || '');
+    reader.readAsDataURL(file);
+}
+
+async function deleteProduct(id) {
+    if (!confirm('Delete product?')) return;
+    await fetch(apiUrl + '/products/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderProducts();
+}
+
+// --- Company/Supplier Methods ---
+async function saveCompany(event) {
+    event.preventDefault();
+    const payload = {
+        id: document.getElementById('companyId').value,
+        name: document.getElementById('companyName').value,
+        contact: document.getElementById('companyContact').value,
+        address: document.getElementById('companyAddress').value
+    };
+
+    await fetch(apiUrl + '/companies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+
+    currentEditCompanyId = null;
+    hidePosModal('companyModal');
+    await loadData();
+    renderCompanies();
+}
+
+function loadCompany(id) {
+    const company = getCompany(id);
+    if (!company) return;
+    currentEditCompanyId = company.id;
+    document.querySelector('#companyModal .modal-title').textContent = 'Edit Supplier';
+    document.querySelector('#companyModal button[type="submit"]').textContent = 'Update Supplier';
+    document.getElementById('companyId').value = company.id;
+    document.getElementById('companyName').value = company.name;
+    document.getElementById('companyContact').value = company.contact;
+    document.getElementById('companyAddress').value = company.address;
+    showPosModal('companyModal');
+}
+
+function resetCompanyForm() {
+    currentEditCompanyId = null;
+    renderCompanies();
+}
+
+async function deleteCompany(id) {
+    if (!confirm('Delete supplier?')) return;
+    await fetch(apiUrl + '/companies/delete/' + id, { method: 'POST' });
+    await loadData();
+    renderCompanies();
+}
