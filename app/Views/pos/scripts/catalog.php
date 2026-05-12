@@ -132,7 +132,18 @@ async function renderCompanies() {
                             <input type="hidden" id="companyId">
                             <div class="form-group mb-2"><label>Company Name</label><input type="text" class="form-control" id="companyName" required></div>
                             <div class="form-group mb-2"><label>Contact</label><input type="text" class="form-control" id="companyContact"></div>
-                            <div class="form-group mb-3"><label>Address</label><input type="text" class="form-control" id="companyAddress"></div>
+                            <div class="form-group mb-2"><label>Address</label><input type="text" class="form-control" id="companyAddress"></div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-group mb-2"><label>Opening Total</label><input type="number" step="0.01" class="form-control" id="companyOpeningTotal" value="0" oninput="calculateCompanyOpeningBalance()"></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group mb-2"><label>Opening Paid</label><input type="number" step="0.01" class="form-control" id="companyOpeningPaid" value="0" oninput="calculateCompanyOpeningBalance()"></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group mb-2"><label>Opening Balance</label><input type="number" step="0.01" class="form-control" id="companyOpeningBalance" value="0" readonly></div>
+                                </div>
+                            </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -155,7 +166,7 @@ async function renderCustomers() {
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}')"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td><button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}', ${customer.opening_total || 0}, ${customer.opening_paid || 0})"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> <button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button></td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
         </div>
@@ -171,6 +182,17 @@ async function renderCustomers() {
                             <input type="hidden" id="custId">
                             <div class="form-group mb-3"><label>Name</label><input class="form-control" id="custName" placeholder="Name" required></div>
                             <div class="form-group mb-3"><label>Mobile</label><input class="form-control" id="custMobile" placeholder="Mobile" required></div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-group mb-3"><label>Opening Total</label><input type="number" step="0.01" class="form-control" id="custOpeningTotal" value="0" oninput="calculateOpeningBalance()"></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group mb-3"><label>Opening Paid</label><input type="number" step="0.01" class="form-control" id="custOpeningPaid" value="0" oninput="calculateOpeningBalance()"></div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group mb-3"><label>Opening Balance</label><input type="number" step="0.01" class="form-control" id="custOpeningBalance" value="0" readonly></div>
+                                </div>
+                            </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -328,7 +350,9 @@ async function saveCustomer(event) {
     const payload = {
         id: document.getElementById('custId').value,
         name: document.getElementById('custName').value,
-        mobile: document.getElementById('custMobile').value
+        mobile: document.getElementById('custMobile').value,
+        opening_total: parseAmount(document.getElementById('custOpeningTotal').value),
+        opening_paid: parseAmount(document.getElementById('custOpeningPaid').value)
     };
 
     await fetch(apiUrl + '/customers', {
@@ -352,6 +376,9 @@ function loadCustomer(id) {
     document.getElementById('custId').value = customer.id;
     document.getElementById('custName').value = customer.name;
     document.getElementById('custMobile').value = customer.mobile;
+    document.getElementById('custOpeningTotal').value = formatAmount(customer.opening_total || 0);
+    document.getElementById('custOpeningPaid').value = formatAmount(customer.opening_paid || 0);
+    calculateOpeningBalance();
     showPosModal('customerModal');
 }
 
@@ -452,7 +479,9 @@ async function saveCompany(event) {
         id: document.getElementById('companyId').value,
         name: document.getElementById('companyName').value,
         contact: document.getElementById('companyContact').value,
-        address: document.getElementById('companyAddress').value
+        address: document.getElementById('companyAddress').value,
+        opening_total: parseAmount(document.getElementById('companyOpeningTotal').value),
+        opening_paid: parseAmount(document.getElementById('companyOpeningPaid').value)
     };
 
     await fetch(apiUrl + '/companies', {
@@ -477,6 +506,9 @@ function loadCompany(id) {
     document.getElementById('companyName').value = company.name;
     document.getElementById('companyContact').value = company.contact;
     document.getElementById('companyAddress').value = company.address;
+    document.getElementById('companyOpeningTotal').value = formatAmount(company.opening_total || 0);
+    document.getElementById('companyOpeningPaid').value = formatAmount(company.opening_paid || 0);
+    calculateCompanyOpeningBalance();
     showPosModal('companyModal');
 }
 
@@ -490,4 +522,16 @@ async function deleteCompany(id) {
     await fetch(apiUrl + '/companies/delete/' + id, { method: 'POST' });
     await loadData();
     renderCompanies();
+}
+
+function calculateOpeningBalance() {
+    const total = parseAmount(document.getElementById('custOpeningTotal').value || 0);
+    const paid = parseAmount(document.getElementById('custOpeningPaid').value || 0);
+    document.getElementById('custOpeningBalance').value = formatAmount(total - paid);
+}
+
+function calculateCompanyOpeningBalance() {
+    const total = parseAmount(document.getElementById('companyOpeningTotal').value || 0);
+    const paid = parseAmount(document.getElementById('companyOpeningPaid').value || 0);
+    document.getElementById('companyOpeningBalance').value = formatAmount(total - paid);
 }

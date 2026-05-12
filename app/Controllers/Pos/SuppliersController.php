@@ -16,6 +16,8 @@ class SuppliersController extends BasePosController
                 'name' => $post['name'] ?? null,
                 'contact' => $post['contact'] ?? null,
                 'address' => $post['address'] ?? null,
+                'opening_total' => $post['opening_total'] ?? 0,
+                'opening_paid' => $post['opening_paid'] ?? 0,
             ];
 
             if (! empty($post['id'])) {
@@ -33,7 +35,7 @@ class SuppliersController extends BasePosController
 
         $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('purchase', 'advance_purchase'))";
         $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.company_id = companies.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('purchase', 'advance_purchase', 'advance_payment'))";
-        $select = "companies.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
+        $select = "companies.*, (companies.opening_total + $purchaseSubquery) as total_purchases, (companies.opening_paid + $paidSubquery) as total_paid, ((companies.opening_total + $purchaseSubquery) - (companies.opening_paid + $paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
             $builder = $this->companyModel->builder();

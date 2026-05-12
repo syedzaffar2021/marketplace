@@ -157,7 +157,7 @@ function openPendingPaymentWhatsapp(txId) {
     window.open(whatsappUrl, '_blank', 'noopener');
 }
 
-async function sendCustomerHistoryWhatsapp(customerId, customerName, mobile) {
+async function sendCustomerHistoryWhatsapp(customerId, customerName, mobile, openingTotal = 0, openingPaid = 0) {
     const normalizedMobile = normalizeWhatsappNumber(mobile);
     if (!normalizedMobile) {
         alert('Customer mobile number is missing or invalid.');
@@ -165,7 +165,7 @@ async function sendCustomerHistoryWhatsapp(customerId, customerName, mobile) {
     }
 
     // Fetch all customer transactions from server
-    let totalPurchases = 0, totalPaid = 0;
+    let totalPurchases = parseAmount(openingTotal), totalPaid = parseAmount(openingPaid);
     try {
         // Force pagination branch by adding paginate=1 and use camelCase perPage
         const url = apiUrl + '/transactions?api=1&paginate=1&customer_id=' + customerId + '&perPage=10000';

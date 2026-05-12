@@ -15,6 +15,8 @@ class CustomersController extends BasePosController
             $data = [
                 'name' => $post['name'] ?? null,
                 'mobile' => $post['mobile'] ?? null,
+                'opening_total' => $post['opening_total'] ?? 0,
+                'opening_paid' => $post['opening_paid'] ?? 0,
             ];
 
             if (! empty($post['id'])) {
@@ -32,7 +34,7 @@ class CustomersController extends BasePosController
 
         $purchaseSubquery = "(SELECT COALESCE(SUM(total), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type = 'sale')";
         $paidSubquery = "(SELECT COALESCE(SUM(paid), 0) FROM pos_transactions WHERE pos_transactions.customer_id = customers.id AND {$this->tenantSql('pos_transactions')} AND pos_transactions.type IN ('sale', 'payment_received'))";
-        $select = "customers.*, ($purchaseSubquery) as total_purchases, ($paidSubquery) as total_paid, (($purchaseSubquery) - ($paidSubquery)) as balance";
+        $select = "customers.*, (customers.opening_total + $purchaseSubquery) as total_purchases, (customers.opening_paid + $paidSubquery) as total_paid, ((customers.opening_total + $purchaseSubquery) - (customers.opening_paid + $paidSubquery)) as balance";
 
         if ($this->shouldPaginateApi()) {
             $builder = $this->customerModel->builder();

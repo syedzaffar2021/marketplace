@@ -6,7 +6,7 @@ class CustomerModel extends TenantAwareModel
 {
     protected $table = 'customers';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['tenant_id', 'name', 'mobile', 'total_purchases', 'total_paid', 'balance', 'created_at', 'updated_at'];
+    protected $allowedFields = ['tenant_id', 'name', 'mobile', 'opening_total', 'opening_paid', 'total_purchases', 'total_paid', 'balance', 'created_at', 'updated_at'];
     protected $useTimestamps = true;
     protected $returnType = 'array';
 
