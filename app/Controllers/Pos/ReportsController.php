@@ -14,6 +14,7 @@ class ReportsController extends BasePosController
 
         $customerId = $this->request->getGet('customer_id');
         $companyId = $this->request->getGet('company_id');
+        $productId = $this->request->getGet('product_id');
         $db = \Config\Database::connect();
 
         $saleBuilder = $db->table('pos_transactions')->where('type', 'sale');
@@ -31,6 +32,16 @@ class ReportsController extends BasePosController
             }
             if ($companyId) {
                 $builder->where('company_id', $companyId);
+            }
+        }
+
+        if ($productId) {
+            foreach ([$saleBuilder, $purchaseBuilder] as $builder) {
+                $builder->groupStart()
+                    ->where('product_id', $productId)
+                    ->orLike('items', '"product_id":"' . $productId . '"')
+                    ->orLike('items', '"product_id":' . $productId)
+                ->groupEnd();
             }
         }
 

@@ -16,7 +16,9 @@ const pageSizeMap = {
     dashboard_top_sales: 5,
     dashboard_top_purchases: 5,
     report_sales: 7,
-    report_purchases: 7
+    report_purchases: 7,
+    report_sale_product_summary: 7,
+    report_purchase_product_summary: 7
 };
 const paginationState = {};
 const searchState = {};
