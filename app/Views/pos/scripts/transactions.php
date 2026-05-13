@@ -41,7 +41,7 @@ async function renderSalesList() {
             <h5 class="mb-0">Sales</h5>
             <div>
                 <button class="btn btn-info btn-sm" onclick="togglePreBookingFilter('sale_list')"><i class="fa fa-filter"></i> ${preBookingOnly ? 'All' : 'Pre-Booking'}</button>
-                ${can('pos.sale.create') ? `<button class="btn btn-success btn-sm" onclick="currentPanel='sale'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Sale</button>` : ''}
+                ${can('pos.sale.create') ? `<button class="btn btn-primary btn-sm" onclick="currentPanel='sale'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Sale</button>` : ''}
             </div>
         </div>
         ${renderTableControls('sale_list')}
@@ -56,7 +56,7 @@ async function renderSalesList() {
                     const statusBadge = status === 'completed' ? '<span class="badge bg-success">Completed</span>' : '<span class="badge bg-warning text-dark">Pending</span>';
                     deliveryBadge = `${statusBadge}<br><small>${tx.delivery_date || 'N/A'}</small>`;
                     if (status === 'pending' && can('pos.sale.create')) {
-                        completeBtn = `<button class="btn btn-success btn-sm" onclick="completePreBooking(${tx.id})"><i class="fa-solid fa-check"></i>Complete</button> `;
+                        completeBtn = `<button class="btn btn-primary btn-sm" onclick="completePreBooking(${tx.id})"><i class="fa-solid fa-check"></i>Complete</button> `;
                     }
                 }
                 const delBtn = can('pos.sale.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
@@ -109,7 +109,7 @@ async function renderPurchasesList() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Purchases</h5>
-            ${can('pos.purchase.create') ? `<button class="btn btn-success btn-sm" onclick="currentPanel='purchase'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Purchase</button>` : ''}
+            ${can('pos.purchase.create') ? `<button class="btn btn-primary btn-sm" onclick="currentPanel='purchase'; renderCurrentPanel()"><i class="fa fa-plus"></i> New Purchase</button>` : ''}
         </div>
         ${renderTableControls('purchase_list')}
         <table class="table table-sm">
@@ -140,7 +140,7 @@ async function renderPendingPayments() {
                 let payButton = '';
                 if (can('pos.sale.create')) {
                     payButton = parseAmount(tx.remaining) > 0
-                        ? `<button class="btn btn-sm btn-success" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
+                        ? `<button class="btn btn-sm btn-primary" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
                         : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
                 }
                 return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || 'Walk-in'}</td><td>${tx.customer_mobile || '—'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
@@ -156,7 +156,7 @@ async function renderPendingPayments() {
             <div class="form-group mb-3"><label>Amount to Receive:</label><input type="number" class="form-control" id="rpAmount" placeholder="Enter amount" step="0.01" required></div>
             <div class="form-group mb-3"><label>Payment Method:</label><select class="form-control" id="rpPaymentMethod" onchange="toggleRpBankAccount()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></div>
             <div class="form-group mb-3" id="rpBankAccountArea" style="display:none;"><label>Account:</label><select class="form-control" id="rpBankAccount"><option value="">Select Account</option></select></div>
-            <button class="btn btn-success" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
+            <button class="btn btn-primary" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
             <button class="btn btn-secondary" onclick="closeReceivePaymentForm()">Cancel</button>
         </div>
         <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
@@ -242,7 +242,7 @@ async function renderPendingPurchases() {
                 let payButton = '';
                 if (can('pos.purchase.create')) {
                     payButton = parseAmount(tx.remaining) > 0
-                        ? `<button class="btn btn-sm btn-success" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
+                        ? `<button class="btn btn-sm btn-primary" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
                         : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
                 }
                 return `<tr><td>${formatSiteDate(tx.date)}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
@@ -265,7 +265,7 @@ async function renderPendingPurchases() {
             <div class="form-group mb-3"><label>Amount to Pay:</label><input type="number" class="form-control" id="ppAmount" placeholder="Enter amount" step="0.01" required></div>
             <div class="form-group mb-3"><label>Payment Method:</label><select class="form-control" id="ppPaymentMethod" onchange="togglePpBankAccount()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></div>
             <div class="form-group mb-3" id="ppBankAccountArea" style="display:none;"><label>Account:</label><select class="form-control" id="ppBankAccount"><option value="">Select Account</option></select></div>
-            <button class="btn btn-success" onclick="savePurchasePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
+            <button class="btn btn-primary" onclick="savePurchasePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
             <button class="btn btn-secondary" onclick="closePurchasePaymentForm()">Cancel</button>
         </div>
         <div id="receivePurchaseOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closePurchasePaymentForm()"></div>

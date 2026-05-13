@@ -99,7 +99,7 @@ async function renderSale(type = 'sale') {
                                 <label>Remaining</label>
                                 <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
                             </div>
-                            <button class="btn btn-success" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Purchase</button>
+                            <button class="btn btn-primary" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Purchase</button>
                             <button class="btn btn-primary btn-sm" onclick="printSale('purchase')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                         </div>
                         <div class="col-lg-8">

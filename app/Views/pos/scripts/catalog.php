@@ -63,7 +63,7 @@ async function renderProducts() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Products</h5>
-            ${can('pos.products.create') ? `<button class="btn btn-success btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add Product</button>` : ''}
+            ${can('pos.products.create') ? `<button class="btn btn-primary btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add Product</button>` : ''}
         </div>
         <div class="alert alert-info border-0 py-2 px-3 small mb-2 text-info-emphasis bg-info bg-opacity-10 rounded-3"><i class="fa fa-info-circle me-1 text-info"></i><strong>Quick tip:</strong> search and pagination above; click column titles to sort. The form saves all fields in one step.</div>
         <div>
@@ -99,7 +99,7 @@ async function renderProducts() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-success">${currentEditProductId ? 'Update' : 'Save'} Product</button>
+                            <button type="submit" class="btn btn-primary">${currentEditProductId ? 'Update' : 'Save'} Product</button>
                         </div>
                     </form>
                 </div>
@@ -115,7 +115,7 @@ async function renderCompanies() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Supplier List</h5>
-            ${can('pos.suppliers.create') ? `<button class="btn btn-success btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add Supplier</button>` : ''}
+            ${can('pos.suppliers.create') ? `<button class="btn btn-primary btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add Supplier</button>` : ''}
         </div>
         <div>
                 ${renderTableControls('companies')}
@@ -152,7 +152,7 @@ async function renderCompanies() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-success">${currentEditCompanyId ? 'Update' : 'Save'} Supplier</button>
+                            <button type="submit" class="btn btn-primary">${currentEditCompanyId ? 'Update' : 'Save'} Supplier</button>
                         </div>
                     </form>
                 </div>
@@ -165,7 +165,7 @@ async function renderCustomers() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Customer List</h5>
-            ${can('pos.customers.create') ? `<button class="btn btn-success btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add Customer</button>` : ''}
+            ${can('pos.customers.create') ? `<button class="btn btn-primary btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add Customer</button>` : ''}
         </div>
         <div>
                 ${renderTableControls('customers')}
@@ -201,7 +201,7 @@ async function renderCustomers() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button class="btn btn-success" type="submit">${currentEditCustomerId ? 'Update' : 'Save'} Customer</button>
+                            <button class="btn btn-primary" type="submit">${currentEditCustomerId ? 'Update' : 'Save'} Customer</button>
                         </div>
                     </form>
                 </div>
@@ -215,7 +215,7 @@ async function renderBankAccounts() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Bank Accounts</h5>
-            ${can('pos.bank-accounts.create') ? `<button class="btn btn-success btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add Account</button>` : ''}
+            ${can('pos.bank-accounts.create') ? `<button class="btn btn-primary btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add Account</button>` : ''}
         </div>
         <div>
             ${renderTableControls('bank_accounts')}
@@ -242,7 +242,7 @@ async function renderBankAccounts() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button class="btn btn-success" type="submit">Save Account</button>
+                            <button class="btn btn-primary" type="submit">Save Account</button>
                         </div>
                     </form>
                 </div>
