@@ -118,3 +118,236 @@ li:hover > .tree-actions {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* ===============================
+   APP SHELL — usability & POS hardware
+   Touch-first where coarse pointer; keyboard/scanner-friendly focus;
+   calmer cards and motion preferences.
+=============================== */
+
+:root {
+    --ux-focus-ring: 0 0 0 0.2rem rgba(13, 110, 253, 0.35);
+    --ux-radius: 0.5rem;
+    --ux-touch-min: 2.75rem;
+    --ux-content-max: 92rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Keyboard / barcode scanner tab order — clear focus */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.nav-link:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--ux-focus-ring);
+}
+
+.ux-app-shell .content.ux-main {
+    max-width: var(--ux-content-max);
+    margin-inline: auto;
+}
+
+.ux-app-shell .card {
+    border-radius: var(--ux-radius);
+    box-shadow: 0 0.125rem 0.35rem rgba(15, 23, 42, 0.06);
+    border-color: rgba(15, 23, 42, 0.08);
+}
+
+.ux-app-shell .card-header {
+    border-top-left-radius: calc(var(--ux-radius) - 1px);
+    border-top-right-radius: calc(var(--ux-radius) - 1px);
+}
+
+/* Navbar: comfortable targets on tablets / POS touchscreens */
+@media (pointer: coarse) {
+    .navbar-top .ux-icon-btn,
+    .navbar-top .ux-navbar-user,
+    .navbar-top .ux-navbar-tenant {
+        min-height: var(--ux-touch-min);
+        padding-top: 0.4rem;
+        padding-bottom: 0.4rem;
+    }
+
+    .navbar-top .ux-icon-btn {
+        min-width: var(--ux-touch-min);
+    }
+}
+
+.navbar-top .ux-icon-btn {
+    line-height: 1;
+}
+
+/* Sidebar: larger row hit area on touch */
+@media (pointer: coarse) {
+    #sidebarMenu .sidebar .nav-link,
+    #sidebarMenu .sidebar .btn-link.nav-link {
+        min-height: 2.5rem;
+        padding-top: 0.55rem;
+        padding-bottom: 0.55rem;
+    }
+
+    #sidebarMenu .sidebar .multi-level .nav-link {
+        min-height: 2.35rem;
+    }
+}
+
+/* ---------- POS workspace ---------- */
+.pos-workspace {
+    --pos-tab-min-h: 2.5rem;
+}
+
+.pos-workspace .pos-tabs-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: -0.25rem -0.25rem 0.75rem;
+    padding: 0.25rem 0.25rem 0;
+    background: linear-gradient(to bottom, var(--bs-body-bg, #f8f9fa) 70%, transparent);
+}
+
+.pos-workspace #posTabs {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding-bottom: 0.15rem;
+}
+
+.pos-workspace #posTabs .nav-item {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pos-workspace #posTabs .nav-link {
+    border-radius: 50rem;
+    min-height: calc(var(--pos-tab-min-h) - 0.2rem);
+    padding: 0.35rem 0.85rem;
+    font-size: 0.875rem;
+    color: var(--bs-secondary-color, #6c757d);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pos-workspace #posTabs .nav-link:hover {
+    background-color: rgba(13, 110, 253, 0.08);
+    color: var(--bs-primary, #0d6efd);
+}
+
+.pos-workspace #posTabs .nav-link.active {
+    font-weight: 600;
+    color: #fff;
+    background-color: var(--bs-primary, #0d6efd);
+    box-shadow: 0 0.125rem 0.25rem rgba(13, 110, 253, 0.2);
+}
+
+.pos-workspace #posContent {
+    overflow-x: auto;
+}
+
+.pos-workspace #posContent .table {
+    font-size: 0.9rem;
+}
+
+/* POS on small screens: keep controls tappable (do not shrink below defaults) */
+@media (max-width: 1199.98px) {
+    .pos-workspace #posContent .table {
+        font-size: 0.875rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .pos-workspace #posTabs .nav-link {
+        min-height: 2.85rem;
+        padding: 0.55rem 0.95rem;
+    }
+
+    .pos-workspace #posContent .btn-sm {
+        min-height: 2.35rem;
+        padding: 0.4rem 0.55rem;
+        font-size: 0.8125rem;
+    }
+}
+
+.pos-workspace .ux-pos-loading .spinner-border {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+/* Data entry: slightly larger fields on coarse pointers (counter / tablet POS) */
+@media (pointer: coarse) {
+    .ux-app-shell .form-control:not(.form-control-sm),
+    .ux-app-shell .form-select:not(.form-select-sm) {
+        min-height: 2.65rem;
+        font-size: 1rem;
+    }
+
+    .pos-workspace .form-control,
+    .pos-workspace .form-select {
+        min-height: 2.65rem;
+    }
+}
+
+/* Tables: zebra + hover for long lists */
+.ux-app-shell .table-hover tbody tr:hover {
+    --bs-table-hover-bg: rgba(13, 110, 253, 0.045);
+}
+
+/* Modals: comfortable footer buttons on touch */
+@media (pointer: coarse) {
+    .modal-footer .btn {
+        min-height: 2.65rem;
+    }
+}
+
+/* ---------- Settings (tenant + platform) ---------- */
+.settings-org-badge {
+    font-size: 0.8125rem;
+}
+
+#settingsTabs {
+    flex-wrap: wrap;
+    gap: 0.15rem;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+    padding-bottom: 0.15rem;
+}
+
+#settingsTabs .nav-item {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+#settingsTabs .nav-link {
+    border: 1px solid transparent;
+    border-radius: var(--ux-radius) var(--ux-radius) 0 0;
+    min-height: 2.45rem;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.9rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+#settingsTabs .nav-link:hover {
+    background-color: rgba(13, 110, 253, 0.06);
+    color: var(--bs-primary, #0d6efd);
+}
+
+#settingsTabs .nav-link.active {
+    font-weight: 600;
+    color: var(--bs-primary, #0d6efd);
+    background-color: #fff;
+    border-color: rgba(15, 23, 42, 0.1) rgba(15, 23, 42, 0.1) transparent;
+}
+
+#pane-license .form-text {
+    max-width: 42rem;
+}

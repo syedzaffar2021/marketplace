@@ -79,14 +79,14 @@ class Filters extends BaseFilters
             // 'honeypot',
             // 'csrf',
             // 'invalidchars',
-            'tenant' => ['except' => ['assets/*', 'site/logo/*']],
+            'tenant' => ['except' => ['assets/*', 'site/logo/*', 'shop', 'shop/*']],
         ],
         'after' => [
             // 'honeypot',
             // 'secureheaders',
             'toolbar' => [
                 'after' => [
-                    '*' => ['except' => ['assets/*']],
+                    '*' => ['except' => ['assets/*', 'shop', 'shop/*']],
                 ],
             ]
         ],

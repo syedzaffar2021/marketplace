@@ -2,14 +2,18 @@
 <?= $this->section('content') ?>
 
 <div class="card shadow-sm">
-        <div class="card-header d-flex align-items-center">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2">
             <i class="fa fa-bars me-2"></i>
             <h5 class="mb-0">Application and Site Settings</h5>
+            <?php if (! empty($currentTenant['name'] ?? null)): ?>
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25"><?= esc($currentTenant['name']) ?></span>
+            <?php endif; ?>
+            <span class="text-muted small ms-md-auto">Fewer tabs load data only when opened — switch tabs to refresh.</span>
         </div>
     <div class="card-body">
         <?= csrf_field() ?>
 
-        <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
+        <ul class="nav nav-tabs settings-nav-tabs pb-1" id="settingsTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="tab-general" data-bs-toggle="tab" data-bs-target="#pane-general" type="button" role="tab">
                     <i class="fa fa-sliders-h"></i> General
@@ -18,6 +22,33 @@
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="tab-company" data-bs-toggle="tab" data-bs-target="#pane-company" type="button" role="tab">
                     <i class="fa fa-building"></i> Company / Auth
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-notifications" data-bs-toggle="tab" data-bs-target="#pane-notifications" type="button" role="tab">
+                    <i class="fa fa-bell"></i> Notifications
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-storefront" data-bs-toggle="tab" data-bs-target="#pane-storefront" type="button" role="tab">
+                    <i class="fa fa-store"></i> Storefront
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-integrations" data-bs-toggle="tab" data-bs-target="#pane-integrations" type="button" role="tab">
+                    <i class="fa fa-plug"></i> Integrations
+                </button>
+            </li>
+            <?php if (! empty($isSuperAdmin)): ?>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-platform" data-bs-toggle="tab" data-bs-target="#pane-platform" type="button" role="tab">
+                    <i class="fa fa-cloud"></i> Platform keys
+                </button>
+            </li>
+            <?php endif; ?>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-license" data-bs-toggle="tab" data-bs-target="#pane-license" type="button" role="tab">
+                    <i class="fa fa-id-card"></i> License
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -268,6 +299,42 @@
                 </form>
             </div>
 
+            <div class="tab-pane fade" id="pane-notifications" role="tabpanel">
+                <p class="text-muted small">Applies to the <strong>current organization</strong> (tenant) in the top bar. SMS uses Twilio when <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code>, and <code>TWILIO_SMS_FROM</code> are set. Cron: <code>php spark notifications:enqueue</code> then <code>php spark notifications:dispatch</code>.</p>
+                <div id="tenantNotificationsMount" class="border rounded p-3 bg-light">
+                    <p class="text-muted mb-0">Open this tab to load notification settings…</p>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-storefront" role="tabpanel">
+                <p class="text-muted small">Public catalog URL: <code id="storefrontPublicUrlPreview"><?= esc(site_url('shop/your-slug')) ?></code> (replace <em>your-slug</em> with the value below).</p>
+                <div id="tenantStorefrontMount" class="border rounded p-3 bg-light">
+                    <p class="text-muted mb-0">Open this tab to load storefront settings…</p>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="pane-integrations" role="tabpanel">
+                <p class="text-muted small">Keys here apply to the <strong>current organization</strong>. Leave a secret blank or unchanged (masked) to keep the saved value. Global fallbacks are under <strong>Platform keys</strong> (superadmin).</p>
+                <div id="tenantIntegrationsMount" class="border rounded p-3 bg-light">
+                    <p class="text-muted mb-0">Open this tab to load integration keys…</p>
+                </div>
+            </div>
+
+            <?php if (! empty($isSuperAdmin)): ?>
+            <div class="tab-pane fade" id="pane-platform" role="tabpanel">
+                <p class="text-muted small">Installation-wide API defaults. Tenants can override with their own keys in <strong>Integrations</strong>.</p>
+                <div id="platformIntegrationsMount" class="border rounded p-3 bg-light">
+                    <p class="text-muted mb-0">Open this tab to load platform keys…</p>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <div class="tab-pane fade" id="pane-license" role="tabpanel">
+                <div id="tenantLicenseMount" class="border rounded p-3 bg-light">
+                    <p class="text-muted mb-0">Open this tab to load license…</p>
+                </div>
+            </div>
+
             <div class="tab-pane fade" id="pane-server" role="tabpanel">
 
                 <div class="card card-primary card-outline">
@@ -413,6 +480,8 @@ window.siteData.csrfName = '<?= esc(csrf_token()) ?>';
 window.siteData.csrfHash = '<?= esc(csrf_hash()) ?>';
 </script>
 <script src="<?= asset('app/js/settings_tabs.js') ?>"></script>
+<script src="<?= asset('app/js/tenant_settings.js') ?>"></script>
+<script src="<?= asset('app/js/settings_integrations.js') ?>"></script>
 <script>
 if (window.jQuery && jQuery.fn.select2) {
     jQuery('.select2').select2();

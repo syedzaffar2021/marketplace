@@ -7,7 +7,7 @@ class ProductModel extends TenantAwareModel
     protected $table = 'products';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'tenant_id', 'barcode', 'name', 'category', 'unit', 'stock', 'cost_rate', 'sale_rate', 'image', 'created_at', 'updated_at'
+        'tenant_id', 'barcode', 'name', 'category', 'unit', 'stock', 'cost_rate', 'sale_rate', 'image', 'show_on_storefront', 'view_count', 'created_at', 'updated_at'
     ];
     protected $useTimestamps = true;
     protected $returnType = 'array';

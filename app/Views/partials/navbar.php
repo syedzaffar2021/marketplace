@@ -10,18 +10,18 @@ $availableTenants = $tenantContext->availableTenants();
     <div class="container-fluid px-3 px-md-4">
 
         <!-- Sidebar toggle -->
-        <button class="btn btn-outline-light btn-sm d-inline-flex align-items-center justify-content-center me-2" id="sidebarToggleBtn" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
-            <i class="fas fa-bars"></i>
+        <button class="btn btn-outline-light btn-sm ux-icon-btn d-inline-flex align-items-center justify-content-center me-2" id="sidebarToggleBtn" type="button" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Open or close menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
         </button>
 
         <!-- Brand -->
-        <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" href="<?= site_url('/') ?>">
+        <a class="navbar-brand fw-semibold d-flex align-items-center gap-2 min-w-0" href="<?= site_url('/') ?>" title="Home">
             <?php if ($siteLogo !== ''): ?>
-                <span class="d-inline-flex d-md-none align-items-center">
-                    <img src="<?= esc(site_url('site/logo/' . rawurlencode($siteLogo))) ?>" alt="Site logo" class="rounded bg-white p-1" style="height: 32px; width: auto; max-width: 96px; object-fit: contain; display: block;">
+                <span class="d-inline-flex d-md-none align-items-center flex-shrink-0">
+                    <img src="<?= esc(site_url('site/logo/' . rawurlencode($siteLogo))) ?>" alt="" class="rounded bg-white p-1" style="height: 32px; width: auto; max-width: 96px; object-fit: contain; display: block;">
                 </span>
             <?php endif; ?>
-            <?= esc(setting('Site.siteName') ?? 'CI4 Starter') ?>
+            <span class="text-truncate"><?= esc(setting('Site.siteName') ?? 'CI4 Starter') ?></span>
         </a>
 
         <!-- Right side actions -->
@@ -34,13 +34,16 @@ $availableTenants = $tenantContext->availableTenants();
 
             <?php if ($currentTenant && count($availableTenants) > 1): ?>
                 <div class="dropdown me-3">
-                    <button class="btn btn-outline-light text-secondary btn-sm d-flex align-items-center"
+                    <button class="btn btn-outline-light btn-sm ux-navbar-tenant d-flex align-items-center text-white text-opacity-90"
                             id="navbarTenantDropdown"
+                            type="button"
                             data-bs-toggle="dropdown"
-                            aria-expanded="false">
-                        <i class="fas fa-building me-2"></i>
-                        <span class="d-none d-lg-inline"><?= esc($currentTenant['name']) ?></span>
-                        <i class="fas fa-chevron-down ms-1 small d-none d-lg-inline"></i>
+                            aria-expanded="false"
+                            aria-haspopup="true"
+                            title="Switch organization">
+                        <i class="fas fa-building me-2" aria-hidden="true"></i>
+                        <span class="d-none d-lg-inline text-truncate" style="max-width: 12rem;"><?= esc($currentTenant['name']) ?></span>
+                        <i class="fas fa-chevron-down ms-1 small d-none d-lg-inline opacity-75" aria-hidden="true"></i>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end mt-2 shadow-sm" aria-labelledby="navbarTenantDropdown">
                         <?php foreach ($availableTenants as $tenant): ?>
@@ -62,12 +65,15 @@ $availableTenants = $tenantContext->availableTenants();
 
             <!-- Messages Dropdown -->
             <div class="dropdown me-3">
-                <button class="btn btn-outline-light text-secondary btn-sm position-relative"
+                <button class="btn btn-outline-light btn-sm ux-icon-btn position-relative text-white"
+                        type="button"
                         id="navbarMessagesDropdown"
                         data-bs-toggle="dropdown"
-                        aria-expanded="false">
+                        aria-expanded="false"
+                        aria-haspopup="true"
+                        title="Messages">
 
-                    <i class="fas fa-inbox"></i>
+                    <i class="fas fa-inbox" aria-hidden="true"></i>
 
                     <!-- Unread badge -->
                     <span id="navbarMsgBadge"
@@ -94,15 +100,15 @@ $availableTenants = $tenantContext->availableTenants();
 
             <!-- User Dropdown -->
             <div class="dropdown">
-                <button class="btn btn-outline-light text-secondary btn-sm d-flex align-items-center" id="navbarUserDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="btn btn-outline-light btn-sm ux-navbar-user d-flex align-items-center text-white text-opacity-90" type="button" id="navbarUserDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" title="Account menu">
 
                     <!-- User Icon -->
                     <span class="avatar-sm rounded-circle bg-white text-primary d-flex align-items-center justify-content-center me-2">
-                        <i class="fas fa-user"></i>
+                        <i class="fas fa-user" aria-hidden="true"></i>
                     </span>
 
-                    <span class="d-none text-secondary d-sm-inline"><?= esc($user?->username ?? 'Guest') ?></span>
-                    <i class="fas fa-chevron-down ms-1 small d-none d-sm-inline"></i>
+                    <span class="d-none d-sm-inline text-truncate" style="max-width: 8rem;"><?= esc($user?->username ?? 'Guest') ?></span>
+                    <i class="fas fa-chevron-down ms-1 small d-none d-sm-inline opacity-75" aria-hidden="true"></i>
                 </button>
 
                 <ul class="dropdown-menu dropdown-menu-end mt-2 shadow-sm" aria-labelledby="navbarUserDropdown">

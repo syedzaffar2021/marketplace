@@ -63,13 +63,13 @@ async function renderProducts() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Products</h5>
-            ${can('pos.products.manage') ? `<button class="btn btn-success btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add Product</button>` : ''}
+            ${can('pos.products.create') ? `<button class="btn btn-success btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add Product</button>` : ''}
         </div>
+        <div class="alert alert-info border-0 py-2 px-3 small mb-2 text-info-emphasis bg-info bg-opacity-10 rounded-3"><i class="fa fa-info-circle me-1 text-info"></i><strong>Quick tip:</strong> search and pagination above; click column titles to sort. The form saves all fields in one step.</div>
         <div>
-                ${renderTableControls('products')}
                 <table class="table table-sm">
-                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Actions</th></tr></thead>
-                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${can('pos.products.manage') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '8' : '6') + '">No products found</td></tr>'}</tbody>
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Public shop</th><th>Actions</th></tr></thead>
+                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${parseInt(product.show_on_storefront, 10) ? '<span class="badge bg-success">Listed</span>' : '<span class="text-muted">—</span>'}</td><td>${can('pos.products.create') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="' + (showBarcodeImage ? '9' : '7') + '">No products found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
         </div>
@@ -90,6 +90,11 @@ async function renderProducts() {
                             <div class="form-group mb-2"><label>Stock</label><input type="number" class="form-control" id="productStock" step="0.01" value="0"></div>
                             <div class="form-group mb-2"><label>Cost Rate</label><input type="number" class="form-control" id="productCost" step="0.01" value="0"></div>
                             <div class="form-group mb-2"><label>Sale Rate</label><input type="number" class="form-control" id="productSale" step="0.01" value="0"></div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="productShowStorefront" value="1">
+                                <label class="form-check-label" for="productShowStorefront">Show on public shop</label>
+                                <div class="form-text small">Only visible when storefront is enabled under Settings → Storefront.</div>
+                            </div>
                             ${showBarcodeImage ? `<div class="form-group mb-3"><label>Product Image</label><input type="file" class="form-control mb-1" id="productImage" accept="image/*" onchange="previewProductImage(event)"><div id="productImagePreview" style="max-height:100px;overflow:hidden;"></div></div>` : ''}
                         </div>
                         <div class="modal-footer">
@@ -110,13 +115,13 @@ async function renderCompanies() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Supplier List</h5>
-            ${can('pos.suppliers.manage') ? `<button class="btn btn-success btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add Supplier</button>` : ''}
+            ${can('pos.suppliers.create') ? `<button class="btn btn-success btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add Supplier</button>` : ''}
         </div>
         <div>
                 ${renderTableControls('companies')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('companies', 'id')">ID ${getSortIcon('companies', 'id')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'name')">Name ${getSortIcon('companies', 'name')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'contact')">Contact ${getSortIcon('companies', 'contact')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_purchases')">Total Purchase ${getSortIcon('companies', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_paid')">Paid ${getSortIcon('companies', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'balance')">Balance ${getSortIcon('companies', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td>${can('pos.suppliers.manage') ? `<button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> ${can('pos.suppliers.manage') ? `<button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No suppliers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td>${can('pos.suppliers.create') ? `<button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> ${can('pos.suppliers.create') ? `<button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No suppliers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('companies', result.pagination, result.data.length, 'suppliers')}
         </div>
@@ -160,13 +165,13 @@ async function renderCustomers() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Customer List</h5>
-            ${can('pos.customers.manage') ? `<button class="btn btn-success btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add Customer</button>` : ''}
+            ${can('pos.customers.create') ? `<button class="btn btn-success btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add Customer</button>` : ''}
         </div>
         <div>
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td>${can('pos.customers.manage') ? `<button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}', ${customer.opening_total || 0}, ${customer.opening_paid || 0})"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> ${can('pos.customers.manage') ? `<button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td>${can('pos.customers.create') ? `<button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}', ${customer.opening_total || 0}, ${customer.opening_paid || 0})"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> ${can('pos.customers.create') ? `<button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No customers found</td></tr>'}</tbody>
                 </table>
                 ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
         </div>
@@ -210,13 +215,13 @@ async function renderBankAccounts() {
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Bank Accounts</h5>
-            ${can('pos.bank-accounts.manage') ? `<button class="btn btn-success btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add Account</button>` : ''}
+            ${can('pos.bank-accounts.create') ? `<button class="btn btn-success btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add Account</button>` : ''}
         </div>
         <div>
             ${renderTableControls('bank_accounts')}
             <table class="table table-sm">
                 <thead><tr><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'name')">Name ${getSortIcon('bank_accounts', 'name')}</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'type')">Type ${getSortIcon('bank_accounts', 'type')}</th><th>Account No</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'balance')">Balance ${getSortIcon('bank_accounts', 'balance')}</th><th>Action</th></tr></thead>
-                <tbody>${result.data.map(account => `<tr><td>${account.name}</td><td>${account.type}</td><td>${account.account_number || 'N/A'}</td><td>${formatAmount(account.balance)}</td><td>${can('pos.bank-accounts.manage') ? `<button class="btn btn-primary btn-sm" onclick="loadBankAccount(${account.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteBankAccount(${account.id})"><i class="fa-solid fa-trash text-white"></i>Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">No bank accounts found</td></tr>'}</tbody>
+                <tbody>${result.data.map(account => `<tr><td>${account.name}</td><td>${account.type}</td><td>${account.account_number || 'N/A'}</td><td>${formatAmount(account.balance)}</td><td>${can('pos.bank-accounts.create') ? `<button class="btn btn-primary btn-sm" onclick="loadBankAccount(${account.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteBankAccount(${account.id})"><i class="fa-solid fa-trash text-white"></i>Del</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5">No bank accounts found</td></tr>'}</tbody>
             </table>
             ${buildPaginationHtml('bank_accounts', result.pagination, result.data.length, 'accounts')}
         </div>
@@ -400,10 +405,16 @@ async function saveProduct(event) {
     formData.set('stock', document.getElementById('productStock').value);
     formData.set('cost_rate', document.getElementById('productCost').value);
     formData.set('sale_rate', document.getElementById('productSale').value);
+    formData.set('show_on_storefront', document.getElementById('productShowStorefront')?.checked ? '1' : '0');
 
     const imageFile = document.getElementById('productImage')?.files?.[0];
     if (imageFile) {
         formData.set('image_file', imageFile);
+    }
+    const pid = document.getElementById('productId').value;
+    const existing = getProduct(parseInt(pid, 10) || 0);
+    if (existing?.image) {
+        formData.set('existing_image', existing.image);
     }
 
     await fetch(apiUrl + '/products', {
@@ -431,6 +442,9 @@ function loadProduct(id) {
     document.getElementById('productStock').value = product.stock;
     document.getElementById('productCost').value = product.cost_rate;
     document.getElementById('productSale').value = product.sale_rate;
+    if (document.getElementById('productShowStorefront')) {
+        document.getElementById('productShowStorefront').checked = !!parseInt(product.show_on_storefront, 10);
+    }
     if (document.getElementById('productImage')) document.getElementById('productImage').value = '';
     updateProductImagePreview(getProductImageUrl(product.image || ''));
     showPosModal('productModal');

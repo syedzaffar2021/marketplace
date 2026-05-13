@@ -9,6 +9,16 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Home::index', ['filter' => 'session']);
 $routes->get('assets/(:any)', 'AssetController::serve/$1');
 $routes->get('site/logo/(:segment)', 'Settings::siteLogo/$1');
+
+$routes->get('shop/(:segment)', 'Shop::index/$1');
+$routes->get('shop/(:segment)/cart', 'Shop::cart/$1');
+$routes->post('shop/(:segment)/cart/add', 'Shop::addToCart/$1');
+$routes->post('shop/(:segment)/cart/update', 'Shop::updateCart/$1');
+$routes->post('shop/(:segment)/cart/remove', 'Shop::removeFromCart/$1');
+$routes->post('shop/(:segment)/cart/clear', 'Shop::clearCart/$1');
+$routes->get('shop/(:segment)/product/(:num)', 'Shop::product/$1/$2');
+$routes->post('shop/(:segment)/checkout', 'Shop::checkout/$1');
+$routes->get('shop/(:segment)/img/(:segment)', 'Shop::image/$1/$2');
 //$routes->get('assets/(.*)', 'AssetController::serve/$1');
 
 $routes->group('dashboard', ['filter' => 'session'], static function ($routes) {
@@ -20,7 +30,9 @@ $routes->get('construction-pos', 'ConstructionPos::index', ['filter' => 'session
 
 $routes->post('tenants/switch', 'Tenants::switch', ['filter' => 'session', 'as' => 'tenants.switch']);
 
-$routes->group('pos', [], static function ($routes) {
+$posRouteFilters = filter_var(getenv('POS_REQUIRE_AUTH') ?: 'false', FILTER_VALIDATE_BOOLEAN) ? ['filter' => 'session'] : [];
+
+$routes->group('pos', $posRouteFilters, static function ($routes) {
     // NOTE: No session filter so API-like calls (such as direct curl) work instantly.
     // Keep this in development if you are testing with cookie auth or non-auth clients.
     $routes->get('/', 'Pos::index');
@@ -59,8 +71,12 @@ $routes->group('pos', [], static function ($routes) {
 });
 
 // Public API for easy cURL testing (no session required). ONLY for local/dev.
-$routes->group('api/pos', [], static function ($routes) {
-    $routes->get('seed', 'Pos\SeedController::asmashah');
+$apiPosFilters = filter_var(getenv('POS_REQUIRE_AUTH') ?: 'false', FILTER_VALIDATE_BOOLEAN) ? ['filter' => 'session'] : [];
+
+$routes->group('api/pos', $apiPosFilters, static function ($routes) {
+    if (ENVIRONMENT !== 'production') {
+        $routes->get('seed', 'Pos\SeedController::asmashah');
+    }
     $routes->get('dashboardSummary', 'Pos\DashboardController::summary');
     $routes->get('products', 'Pos\ProductsController::index');
     $routes->post('products', 'Pos\ProductsController::index');
@@ -120,6 +136,17 @@ $routes->group('settings', ['filter' => 'session'], static function ($routes) {
     $routes->post('tenants/toggle/(:num)', 'Tenants::toggleStatus/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.toggle']);
     $routes->post('save-general', 'Settings::saveGeneral');
     $routes->post('save-company', 'Settings::saveCompany');
+    $routes->get('tenant/notifications', 'TenantSettings::getNotifications');
+    $routes->post('tenant/notifications', 'TenantSettings::saveNotifications');
+    $routes->post('tenant/notifications/test', 'TenantSettings::testNotification');
+    $routes->get('tenant/storefront', 'TenantSettings::getStorefront');
+    $routes->post('tenant/storefront', 'TenantSettings::saveStorefront');
+    $routes->get('tenant/integrations', 'TenantSettings::getIntegrations');
+    $routes->post('tenant/integrations', 'TenantSettings::saveIntegrations');
+    $routes->get('tenant/license', 'TenantSettings::getLicense');
+    $routes->post('tenant/license', 'TenantSettings::saveLicense');
+    $routes->get('platform/integrations', 'Settings::getPlatformIntegrations');
+    $routes->post('platform/integrations', 'Settings::savePlatformIntegrations');
     $routes->get('php-info', 'Settings::phpInfo');
     $routes->post('forget', 'Settings::forget'); // optional reset button per key
 });

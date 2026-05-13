@@ -15,7 +15,8 @@ async function renderTransactions() {
                 const editBtn = (isSale ? can('pos.sale.edit') : can('pos.purchase.edit'))
                     ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, '${tx.type}')"><i class="fa-solid fa-edit"></i></button>`
                     : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
+                const storefrontBadge = tx.storefront_order ? '<span class="badge bg-success">Storefront</span> ' : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${storefrontBadge}${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}

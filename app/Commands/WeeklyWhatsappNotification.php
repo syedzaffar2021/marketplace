@@ -6,6 +6,9 @@ use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use Twilio\Rest\Client;
 
+/**
+ * @deprecated Prefer `notifications:enqueue` + `notifications:dispatch` and Settings → Notifications (per tenant).
+ */
 class WeeklyNotification extends BaseCommand
 {
     protected $group       = 'Notifications';

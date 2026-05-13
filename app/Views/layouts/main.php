@@ -24,7 +24,9 @@
     <?= $this->renderSection('styles') ?>
 </head>
 
-<body class="bg-soft">
+<body class="bg-soft ux-app-shell">
+
+    <a class="visually-hidden-focusable btn btn-sm btn-primary position-fixed top-0 start-0 m-2 z-3 shadow" href="#mainContent" style="z-index: 1080;">Skip to main content</a>
 
     <!-- Top Navbar -->
     <?= $this->include('partials/navbar') ?>
@@ -35,20 +37,20 @@
         <?= $this->include('partials/sidebar') ?>
 
         <!-- Main Content Area -->
-        <main class="content flex-grow-1 p-3 p-md-4" style="min-height: 100vh; overflow-x: hidden;">
+        <main id="mainContent" class="content flex-grow-1 p-3 p-md-6 ux-main" tabindex="-1" style="min-height: 100vh; overflow-x: hidden;" role="main" aria-label="Main content">
 
             <!-- Page Header: Title + Subtitle + Actions -->
-            <div class="d-flex justify-content-between align-items-start mb-3">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-2 mb-3">
                 <!--div class="alert alert-danger alert-dismissible fade show" role="alert">
                     <span class="fas fa-bullhorn me-1"></span>
                     <strong>Holy guacamole!</strong> This system will automatically reset every 3 hours.
                     <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div-->
-                <div>
+                <div class="flex-grow-1 min-w-0">
                     <?php if ($this->renderSection('pageTitle')): ?>
-                    <h1 class="h3 mb-1"><?= $this->renderSection('pageTitle') ?></h1>
+                    <h1 class="h3 mb-1 text-break"><?= $this->renderSection('pageTitle') ?></h1>
                     <?php elseif (! empty($pageTitle ?? '')): ?>
-                    <h1 class="h3 mb-1"><?= esc($pageTitle) ?></h1>
+                    <h1 class="h3 mb-1 text-break"><?= esc($pageTitle) ?></h1>
                     <?php endif; ?>
 
                     <?php if ($this->renderSection('pageSubtitle')): ?>
@@ -59,7 +61,7 @@
                 </div>
 
                 <!-- Right-side header actions (buttons, filters, etc.) -->
-                <div class="d-none d-md-flex align-items-center">
+                <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-start justify-content-md-end">
                     <?= $this->renderSection('pageActions') ?>
                 </div>
 

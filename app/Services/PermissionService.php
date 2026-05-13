@@ -34,10 +34,10 @@ class PermissionService
             $dbRow = $hasTable ? $this->groupPermModel->getByGroup($alias) : null;
             $dbPerms = $dbRow['permissions'] ?? [];
 
-            $merged = array_unique(array_merge(
+            $merged = array_values(array_unique(array_merge(
                 $matrix[$alias] ?? [],
                 $dbPerms
-            ));
+            )));
 
             $group['permissions'] = $merged;
         }
@@ -72,7 +72,7 @@ class PermissionService
         $db   = $this->hasGroupPermissionsTable() ? $this->groupPermModel->getByGroup($group) : null;
         $extra = $db['permissions'] ?? [];
 
-        return array_unique(array_merge($base, $extra));
+        return array_values(array_unique(array_merge($base, $extra)));
     }
 
     /**

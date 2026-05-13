@@ -30,6 +30,12 @@ class ProductsController extends BasePosController
                 'image' => $imagePath,
             ];
 
+            if (array_key_exists('show_on_storefront', $post)) {
+                $data['show_on_storefront'] = ! empty($post['show_on_storefront']) ? 1 : 0;
+            } elseif (empty($post['id'])) {
+                $data['show_on_storefront'] = 0;
+            }
+
             if (! empty($post['id'])) {
                 $this->productModel->update($post['id'], $data);
                 $this->logActivity('product_updated', sprintf('Product "%s" was updated', (string) ($data['name'] ?? ('Product #' . $post['id']))));

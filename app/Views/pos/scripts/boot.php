@@ -9,8 +9,14 @@ async function init() {
         const element = document.getElementById(id);
         if (!element) return;
         element.onclick = () => {
-            document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
+            document.querySelectorAll('#posTabs .nav-link').forEach(link => {
+                link.classList.remove('active');
+                link.setAttribute('aria-selected', 'false');
+                link.tabIndex = -1;
+            });
             element.classList.add('active');
+            element.setAttribute('aria-selected', 'true');
+            element.tabIndex = 0;
             if (currentPanel !== panel) {
                 // clear searches on tab switch
                 for (const k of Object.keys(searchState)) {
@@ -42,10 +48,12 @@ async function init() {
 }
 
 async function renderCurrentPanel(preserveContent = false) {
-    if (!preserveContent) {
-        document.getElementById('posContent').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>';
+    const posContentEl = document.getElementById('posContent');
+    if (!preserveContent && posContentEl) {
+        posContentEl.setAttribute('aria-busy', 'true');
+        posContentEl.innerHTML = '<div class="text-center py-5 ux-pos-loading" role="status"><div class="spinner-border text-primary mb-3" aria-hidden="true"></div><p class="text-muted mb-0">Loading this screen…</p><p class="text-muted small mt-1 mb-0">Please wait</p></div>';
     }
-    
+
     const activeMap = {
         dashboard: 'navDashboard',
         products: 'navProducts',
@@ -81,6 +89,17 @@ async function renderCurrentPanel(preserveContent = false) {
     const activeId = activeMap[currentPanel] || 'navDashboard';
     document.querySelectorAll('#posTabs .nav-link').forEach(link => link.classList.remove('active'));
     document.getElementById(activeId)?.classList.add('active');
+
+    document.querySelectorAll('#posTabs .nav-link').forEach((link) => {
+        const isAct = link.id === activeId;
+        link.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        link.tabIndex = isAct ? 0 : -1;
+    });
+
+    const posContentDone = document.getElementById('posContent');
+    if (posContentDone) {
+        posContentDone.setAttribute('aria-busy', 'false');
+    }
 }
 
 init();

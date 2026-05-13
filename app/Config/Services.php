@@ -2,15 +2,19 @@
 
 namespace Config;
 
+use CodeIgniter\Config\BaseService;
 use App\Models\MenuModel;
 use App\Models\MenuCategoryModel;
-use App\Services\ActivityLogService;
+use App\Services\LicenseService;
 use App\Services\MenuService;
+use App\Services\PosMetricsService;
 use App\Services\SettingsService;
 use App\Services\ApplicationService;
 use App\Services\TenantContext;
-use CodeIgniter\Config\BaseService;
+use App\Services\TenantSettingsService;
+use CodeIgniter\Settings\Settings;
 use App\Services\AccessGuard as AccessGuardService;
+use App\Services\ActivityLogService;
 /**
  * Services Configuration file.
  *
@@ -119,6 +123,35 @@ class Services extends BaseService
         }
 
         return new TenantContext();
+    }
+
+    public static function tenantSettingsService(bool $getShared = true): TenantSettingsService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('tenantSettingsService');
+        }
+
+        return new TenantSettingsService();
+    }
+
+    public static function licenseService(bool $getShared = true): LicenseService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('licenseService');
+        }
+
+        return new LicenseService();
+    }
+
+    public static function posMetricsService(bool $getShared = true): PosMetricsService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('posMetricsService');
+        }
+
+        return new PosMetricsService(
+            static::tenantSettingsService(false)
+        );
     }
     /*
      * public static function example($getShared = true)

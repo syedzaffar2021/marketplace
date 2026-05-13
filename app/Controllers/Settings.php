@@ -100,6 +100,8 @@ class Settings extends BaseController
             'dbVersion'  => $dbVersion,
             'serverLoad' => $serverLoad,
             'envFile'    => $envFile,
+            'currentTenant' => service('tenantContext')->tenant() ?: [],
+            'isSuperAdmin'  => auth()->user()?->inGroup('superadmin') ?? false,
         ]);
     }
 
@@ -251,6 +253,81 @@ class Settings extends BaseController
         return $this->response
             ->setHeader('Content-Type', 'text/html; charset=UTF-8')
             ->setBody($html);
+    }
+
+    private function requireSuperadminJson(): ?ResponseInterface
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->inGroup('superadmin')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Forbidden.'])->setStatusCode(403);
+        }
+
+        return null;
+    }
+
+    /**
+     * Installation-wide integration defaults (superadmin). Stored as JSON in Settings `Integrations.platform`.
+     */
+    public function getPlatformIntegrations(): ResponseInterface
+    {
+        if ($err = $this->requireSuperadminJson()) {
+            return $err;
+        }
+
+        $settings = service('settings');
+        $raw      = $settings->get('Integrations.platform');
+        $data     = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+        $defaults = service('tenantSettingsService')->integrationDefaults();
+        $merged   = array_replace($defaults, $data);
+        $masked   = service('tenantSettingsService')->maskIntegrationSecrets($merged);
+
+        return $this->response->setJSON(['success' => true, 'data' => $masked]);
+    }
+
+    public function savePlatformIntegrations(): ResponseInterface
+    {
+        if ($err = $this->requireSuperadminJson()) {
+            return $err;
+        }
+
+        $payload = $this->request->getJSON(true);
+        if (! is_array($payload)) {
+            $payload = $this->request->getPost();
+        }
+
+        $defaults = service('tenantSettingsService')->integrationDefaults();
+        $settings = service('settings');
+        $raw       = $settings->get('Integrations.platform');
+        $existing  = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+        $existing  = array_replace($defaults, $existing);
+        $incoming  = array_intersect_key($payload, $defaults);
+        $merged    = array_replace($existing, $incoming);
+
+        $preservedKeys = [
+            'twilio_auth_token',
+            'stripe_secret_key',
+            'stripe_webhook_secret',
+            'google_maps_api_key',
+            'whatsapp_business_token',
+            'fcm_server_key',
+        ];
+        foreach ($preservedKeys as $key) {
+            if (! array_key_exists($key, $incoming)) {
+                continue;
+            }
+            $val = trim((string) $incoming[$key]);
+            if ($val === '' || str_starts_with($val, '********')) {
+                $merged[$key] = $existing[$key] ?? '';
+            }
+        }
+
+        $settings->set('Integrations.platform', json_encode($merged, JSON_UNESCAPED_UNICODE) ?: '{}');
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Platform integration keys saved.',
+            'data'    => service('tenantSettingsService')->maskIntegrationSecrets($merged),
+        ]);
     }
 
     public function siteLogo(string $filename): ResponseInterface

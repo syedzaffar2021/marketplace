@@ -7,7 +7,7 @@ class PosTransactionModel extends TenantAwareModel
     protected $table = 'pos_transactions';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'tenant_id', 'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'payment_method', 'bank_account_id', 'pre_booking', 'delivery_status', 'transport_fee_paid', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
+        'tenant_id', 'type', 'prev_transaction_id', 'product_id', 'company_id', 'customer_id', 'quantity', 'unit', 'rate', 'items', 'total', 'paid', 'remaining', 'payment_method', 'bank_account_id', 'pre_booking', 'delivery_status', 'storefront_order', 'transport_fee_paid', 'remarks', 'date', 'delivery_date', 'created_at', 'updated_at'
     ];
     protected $useTimestamps = true;
     protected $returnType = 'array';

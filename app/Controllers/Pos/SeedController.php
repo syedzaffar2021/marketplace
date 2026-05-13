@@ -6,6 +6,10 @@ class SeedController extends BasePosController
 {
     public function asmashah()
     {
+        if (ENVIRONMENT === 'production') {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
         $db = \Config\Database::connect();
         $tenantId = $this->tenantId();
 
