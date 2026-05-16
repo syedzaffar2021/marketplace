@@ -19,12 +19,15 @@ class DashboardController extends BasePosController
         $bankBalance = array_reduce($bankAccounts, static fn ($carry, $item) => $carry + (float) ($item['balance'] ?? 0), 0.0);
 
         return $this->response->setJSON([
-            'low_stock'       => $lowStock,
-            'top_sales'       => $tops['top_sales'],
-            'top_purchases'   => $tops['top_purchases'],
-            'cash_in_hand'    => $cashInHand,
-            'bank_balance'    => $bankBalance,
-            'bank_accounts'   => $bankAccounts,
+            'low_stock'              => $lowStock,
+            'low_stock_count'        => $metrics->countLowStockProducts($tenantId),
+            'pending_payments_count' => $metrics->countPendingSalePayments($tenantId),
+            'pending_purchases_count'  => $metrics->countPendingPurchases($tenantId),
+            'top_sales'              => $tops['top_sales'],
+            'top_purchases'          => $tops['top_purchases'],
+            'cash_in_hand'           => $cashInHand,
+            'bank_balance'           => $bankBalance,
+            'bank_accounts'          => $bankAccounts,
         ]);
     }
 }

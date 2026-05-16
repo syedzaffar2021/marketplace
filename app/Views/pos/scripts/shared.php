@@ -13,7 +13,13 @@ let state = { products: [], companies: [], customers: [], bankAccounts: [], tran
 let saleCart = [];
 let advanceCart = [];
 let currentReportData = null;
-let currentReportPeriod = 'week';
+let currentReportPeriod = (() => {
+    try {
+        const saved = localStorage.getItem('posReportPeriod');
+        if (saved && ['today', 'week', 'month', 'year'].includes(saved)) return saved;
+    } catch (e) { /* ignore */ }
+    return 'week';
+})();
 let currentPanel = initialPanel || 'dashboard';
 const defaultPageSize = 10;
 const pageSizeMap = {
@@ -246,6 +252,107 @@ function supportsBarcodeMediaFields() {
 
 function usesScanFirstProductFlow() {
     return ['store', 'pharmacy'].includes(posType);
+}
+
+/** Barcode field on sale screen (store, pharmacy, restaurant — not construction). */
+function showSaleBarcodeField() {
+    return supportsBarcodeMediaFields();
+}
+
+/**
+ * Toast feedback (SweetAlert2). Replaces blocking alert() in POS scripts.
+ */
+function posToast(message, type = 'success') {
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: type === 'error' ? 'error' : (type === 'warning' ? 'warning' : 'success'),
+            title: message,
+            showConfirmButton: false,
+            timer: type === 'error' ? 4500 : 2800,
+            timerProgressBar: true,
+        });
+        return;
+    }
+    window.alert(message);
+}
+
+function posConfirm(message) {
+    return new Promise((resolve) => {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: message,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes',
+                cancelButtonText: 'Cancel',
+            }).then((r) => resolve(!!r.isConfirmed));
+            return;
+        }
+        resolve(window.confirm(message));
+    });
+}
+
+function posEmptyRow(colspan, icon, title, actionHtml) {
+    return `<tr><td colspan="${colspan}" class="text-center py-4">
+        <i class="fa ${icon} fa-2x mb-2 d-block opacity-50 text-muted"></i>
+        <div class="fw-semibold">${title}</div>
+        ${actionHtml ? `<div class="mt-2">${actionHtml}</div>` : ''}
+    </td></tr>`;
+}
+
+let _posSaveInFlight = false;
+function posBeginSave() {
+    if (_posSaveInFlight) return false;
+    _posSaveInFlight = true;
+    return true;
+}
+function posEndSave() {
+    _posSaveInFlight = false;
+}
+
+function salePayFullAmount() {
+    const total = parseAmount(document.getElementById('saleTotal')?.value);
+    const el = document.getElementById('saleReceived');
+    if (el) {
+        el.value = formatAmount(total);
+        calcRemaining();
+    }
+}
+
+function salePayCredit() {
+    const el = document.getElementById('saleReceived');
+    if (el) {
+        el.value = formatAmount(0);
+        calcRemaining();
+    }
+}
+
+function purchasePayFullAmount() {
+    const total = parseAmount(document.getElementById('advCartTotal')?.value);
+    const el = document.getElementById('advAmount');
+    if (el) {
+        el.value = formatAmount(total);
+        updateAdvanceTotals();
+    }
+}
+
+/** Switch POS tab from dashboard action cards. */
+function posNavigate(panel) {
+    const tabId = {
+        dashboard: 'navDashboard',
+        products: 'navProducts',
+        sale: 'navSale',
+        purchase: 'navPurchase',
+        'pending-payments': 'navPendingPayments',
+        'pending-purchases': 'navPendingPurchases',
+        transactions: 'navTransactions',
+    }[panel];
+    const el = tabId ? document.getElementById(tabId) : null;
+    if (el) {
+        el.click();
+    }
 }
 
 function isRestaurantPos() {

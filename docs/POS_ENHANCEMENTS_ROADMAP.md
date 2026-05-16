@@ -152,7 +152,7 @@ Prioritize by business need; not all verticals need full parity in v1.
 - [x] Settings: horizontal tab scroll + org badge + lazy-loaded tabs copy
 - [x] Notifications settings: accordion (grouped fields, single save)
 - [x] Products list: inline “quick use” tip
-- [ ] POS sale screen: larger pay buttons / fewer modals (future)
+- [x] Phase 1 UX: dashboard action cards, sale sticky pay bar + barcode on all POS types, `posToast` (no blocking alerts), integrations accordion, shop cart button contrast
 - [ ] Saved views / presets for reports (future)
 
 ### Documentation & repo hygiene
@@ -193,6 +193,7 @@ Prioritize by business need; not all verticals need full parity in v1.
 | 2026-05-13 | — | Roadmap document created. |
 | 2026-05-13 | — | Phase 0–2 core implementation: `tenant_settings`, `notification_outbox`, `PosMetricsService`, Settings tabs, `Shop` catalog, CLI `notifications:*`, optional `POS_REQUIRE_AUTH`, product `show_on_storefront` / `view_count`. |
 | 2026-05-13 | — | Integrations + License settings (tenant/platform), `LicenseService`, UX accordion + products tip, `docs/INTEGRATIONS_AND_LICENSING.md`. |
+| 2026-05-15 | — | Phase 1 UX: dashboard quick actions + counts, sale sticky Complete bar, toasts, integrations accordion, shop navbar. |
 
 ---
 

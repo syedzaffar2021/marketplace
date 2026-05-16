@@ -63,7 +63,10 @@ function filterReportSelect(input, selectId) {
 
 async function loadReport(period) {
     currentReportPeriod = period;
-    
+    try {
+        localStorage.setItem('posReportPeriod', period);
+    } catch (e) { /* ignore */ }
+
     // Update active button UI
     document.querySelectorAll('#reportPeriodButtons button').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('onclick')?.includes(`'${period}'`));

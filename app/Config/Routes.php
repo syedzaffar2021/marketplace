@@ -139,6 +139,7 @@ $routes->group('settings', ['filter' => 'session'], static function ($routes) {
     $routes->get('tenant/notifications', 'TenantSettings::getNotifications');
     $routes->post('tenant/notifications', 'TenantSettings::saveNotifications');
     $routes->post('tenant/notifications/test', 'TenantSettings::testNotification');
+    $routes->get('tenant/notifications/outbox', 'TenantSettings::getOutbox');
     $routes->get('tenant/storefront', 'TenantSettings::getStorefront');
     $routes->post('tenant/storefront', 'TenantSettings::saveStorefront');
     $routes->get('tenant/integrations', 'TenantSettings::getIntegrations');

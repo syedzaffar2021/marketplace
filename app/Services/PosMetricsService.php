@@ -134,4 +134,47 @@ class PosMetricsService
             $bundle['top_sales']
         )));
     }
+
+    public function countLowStockProducts(?int $tenantId): int
+    {
+        if ($tenantId === null || $tenantId <= 0) {
+            return 0;
+        }
+
+        $threshold = $this->lowStockThreshold($tenantId);
+        if ($threshold <= 0) {
+            return 0;
+        }
+
+        return (int) $this->db->table('products')
+            ->where('tenant_id', $tenantId)
+            ->where('stock <=', $threshold)
+            ->countAllResults();
+    }
+
+    public function countPendingSalePayments(?int $tenantId): int
+    {
+        if ($tenantId === null || $tenantId <= 0) {
+            return 0;
+        }
+
+        return (int) $this->db->table('pos_transactions')
+            ->where('tenant_id', $tenantId)
+            ->where('type', 'sale')
+            ->where('remaining >', 0)
+            ->countAllResults();
+    }
+
+    public function countPendingPurchases(?int $tenantId): int
+    {
+        if ($tenantId === null || $tenantId <= 0) {
+            return 0;
+        }
+
+        return (int) $this->db->table('pos_transactions')
+            ->where('tenant_id', $tenantId)
+            ->whereIn('type', ['purchase', 'advance_purchase'])
+            ->where('remaining >', 0)
+            ->countAllResults();
+    }
 }

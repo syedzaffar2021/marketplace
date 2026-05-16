@@ -6,7 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const B = (window.site?.base_url || '/').replace(/\/?$/, '/');
 
   function toast(msg, type = 'success') {
-    Swal.fire({ icon: type, title: msg, confirmButtonText: 'OK' });
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: type === 'error' ? 'error' : 'success',
+      title: msg,
+      showConfirmButton: false,
+      timer: type === 'error' ? 4500 : 2800,
+      timerProgressBar: true,
+    });
   }
 
   function csrfBody(extra = {}) {
@@ -35,17 +43,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderIntegrationForm(d, btnId, btnLabel) {
-    return `<div class="row g-2">
-      ${field('intTwilioSid', 'Twilio Account SID', 'AC…', d.twilio_account_sid)}
-      ${field('intTwilioToken', 'Twilio Auth Token', 'leave blank to keep', d.twilio_auth_token)}
-      ${field('intTwilioFrom', 'Twilio SMS From (optional)', '+1…', d.twilio_sms_from)}
-      ${field('intStripePub', 'Stripe Publishable key', 'pk_…', d.stripe_publishable_key)}
-      ${field('intStripeSec', 'Stripe Secret key', 'leave blank to keep', d.stripe_secret_key)}
-      ${field('intStripeWh', 'Stripe Webhook secret', 'leave blank to keep', d.stripe_webhook_secret)}
-      ${field('intMaps', 'Google Maps API key', 'leave blank to keep', d.google_maps_api_key)}
-      ${field('intWaTok', 'WhatsApp Business token (planned)', '', d.whatsapp_business_token)}
-      ${field('intFcm', 'FCM server key (planned)', 'leave blank to keep', d.fcm_server_key)}
-      <div class="col-12 text-end mt-2"><button type="button" class="btn btn-sm btn-primary" id="${btnId}"><i class="fa fa-save"></i> ${btnLabel}</button></div>
+    const section = (id, title, body, open) => `
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button ${open ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#${id}">${title}</button>
+        </h2>
+        <div id="${id}" class="accordion-collapse collapse ${open ? 'show' : ''}" data-bs-parent="#intAccordion">
+          <div class="accordion-body"><div class="row g-2">${body}</div></div>
+        </div>
+      </div>`;
+    return `<div class="accordion" id="intAccordion">
+      ${section('intAccTwilio', 'Twilio SMS', field('intTwilioSid', 'Account SID', 'AC…', d.twilio_account_sid) + field('intTwilioToken', 'Auth token', 'leave blank to keep', d.twilio_auth_token) + field('intTwilioFrom', 'SMS from', '+1…', d.twilio_sms_from), true)}
+      ${section('intAccStripe', 'Stripe (billing)', field('intStripePub', 'Publishable key', 'pk_…', d.stripe_publishable_key) + field('intStripeSec', 'Secret key', 'leave blank to keep', d.stripe_secret_key) + field('intStripeWh', 'Webhook secret', 'leave blank to keep', d.stripe_webhook_secret), false)}
+      ${section('intAccMaps', 'Google Maps', field('intMaps', 'API key', 'leave blank to keep', d.google_maps_api_key), false)}
+      ${section('intAccFuture', 'WhatsApp & push (planned)', field('intWaTok', 'WhatsApp token', '', d.whatsapp_business_token) + field('intFcm', 'FCM server key', 'leave blank to keep', d.fcm_server_key), false)}
+      <div class="text-end mt-3"><button type="button" class="btn btn-primary btn-sm" id="${btnId}"><i class="fa fa-save"></i> ${btnLabel}</button></div>
     </div>`;
   }
 

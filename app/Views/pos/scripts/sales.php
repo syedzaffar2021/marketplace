@@ -22,17 +22,19 @@ async function renderSale(type = 'sale') {
 
     if (type === 'purchase') {
         document.getElementById('posContent').innerHTML = `
-            <div class="card">
-                <div class="card-body">
-                    <h5>${currentEditTxId ? 'Edit' : 'New'} Purchase Cart ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
+            <div class="card border-0 shadow-sm pos-sale-card">
+                <div class="card-body pb-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h5 class="mb-0">${currentEditTxId ? 'Edit' : 'New'} Purchase ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
+                        <span class="text-muted small">Save purchase below</span>
+                    </div>
                     <div class="row">
                         <div class="col-lg-4">
                             <div class="form-group mb-3">
-                                <!-- update state on edit and populate field on load -->
                                 <label>Supplier / Company</label>
                                 <select class="form-control" id="advCompany">
                                     <option value="">Select Company</option>
-                                    ${state.companies.map(company => `<option value="${company.id}" }>${company.name}</option>`).join('')}
+                                    ${state.companies.map(company => `<option value="${company.id}">${company.name}</option>`).join('')}
                                 </select>
                             </div>
                             <div class="form-group mb-3">
@@ -63,7 +65,7 @@ async function renderSale(type = 'sale') {
                                 <label>Line Total</label>
                                 <input type="number" class="form-control" id="advLineTotal" step="0.01" readonly>
                             </div>
-                            <button class="btn btn-outline-primary mb-3" onclick="addAdvanceItem()"><i class="fa-solid fa-cart-plus"></i>Add To Cart</button>
+                            <button class="btn btn-outline-primary mb-3 w-100" onclick="addAdvanceItem()"><i class="fa-solid fa-cart-plus"></i> Add to cart</button>
                             <div class="form-group mb-3">
                                 <label>Payment Type</label>
                                 <select class="form-control" id="advPaymentMethod" onchange="togglePurchaseBankAccount()">
@@ -99,15 +101,31 @@ async function renderSale(type = 'sale') {
                                 <label>Remaining</label>
                                 <input type="number" class="form-control" id="advRemaining" readonly step="0.01">
                             </div>
-                            <button class="btn btn-primary" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk"></i>Save Purchase</button>
-                            <button class="btn btn-primary btn-sm" onclick="printSale('purchase')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                         </div>
                         <div class="col-lg-8">
-                            <h6>Purchase Cart</h6>
-                            <div id="advanceCartArea" class="mb-4"></div>
+                            <h6 class="mb-2">Purchase cart</h6>
+                            <div id="advanceCartArea" class="mb-2"></div>
                         </div>
                     </div>
                 </div>
+            <div class="pos-sale-action-bar border-top bg-white px-3 py-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-4 col-md-3">
+                        <span class="text-muted small d-block">Total</span>
+                        <span class="fw-bold fs-5" id="advTotalDisplay">Rs 0</span>
+                    </div>
+                    <div class="col-4 col-md-3">
+                        <span class="text-muted small d-block">Remaining</span>
+                        <span class="fw-semibold" id="advRemainingDisplay">Rs 0</span>
+                    </div>
+                        <div class="col-12 col-md-6 d-flex flex-wrap gap-2 justify-content-md-end align-items-center">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="purchasePayFullAmount()">Pay full</button>
+                        ${currentEditTxId ? '<button type="button" class="btn btn-outline-secondary btn-lg" onclick="currentEditTxId=null; renderSale(\'purchase\')">Cancel</button>' : ''}
+                        <button type="button" class="btn btn-outline-secondary btn-lg" onclick="printSale('purchase')" aria-label="Print"><i class="fa-solid fa-print "></i></button>
+                        <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="btnSavePurchase" onclick="saveAdvancePurchase()"><i class="fa-solid fa-floppy-disk me-1"></i>${currentEditTxId ? 'Update' : 'Save'} purchase</button>
+                    </div>
+                </div>
+            </div>
             </div>
         `;
 
@@ -124,15 +142,18 @@ async function renderSale(type = 'sale') {
     }
 
     document.getElementById('posContent').innerHTML = `
-        <div class="card">
-            <div class="card-body">
-                <h5>${currentEditTxId ? 'Edit' : 'New'} Sale Cart ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
+        <div class="card border-0 shadow-sm pos-sale-card">
+            <div class="card-body pb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="mb-0">${currentEditTxId ? 'Edit' : 'New'} Sale ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
+                    <span class="text-muted small">${showSaleBarcodeField() ? '<i class="fa fa-barcode me-1"></i>Scan → Enter adds line · ' : ''}Save sale below</span>
+                </div>
                 <div class="row">
                     <div class="col-lg-4">
-                        ${usesScanFirstProductFlow() ? `
+                        ${showSaleBarcodeField() ? `
                         <div class="form-group mb-3">
-                            <label>Scan Barcode</label>
-                            <input type="text" class="form-control" id="saleBarcode" placeholder="Scan barcode" autocomplete="off" onkeydown="handleSaleBarcodeScan(event)">
+                            <label class="fw-semibold">Scan barcode</label>
+                            <input type="text" class="form-control form-control-lg" id="saleBarcode" placeholder="Scan or type, press Enter" autocomplete="off" onkeydown="handleSaleBarcodeScan(event)">
                         </div>` : ''}
                         <div class="form-group mb-3">
                             <label>Customer Name</label>
@@ -209,13 +230,29 @@ async function renderSale(type = 'sale') {
                                 <input type="date" class="form-control" id="saleDeliveryDate">
                             </div>
                         </div>
-                        <button class="btn btn-primary" onclick="saveSale()"><i class="fa-solid fa-floppy-disk"></i> ${currentEditTxId ? 'Update' : 'Save'} Sale</button>
-                        ${currentEditTxId ? '<button class="btn btn-secondary" onclick="currentEditTxId=null; renderSale(\'sale\')">Cancel</button>' : ''}
-                        <button class="btn btn-primary" onclick="printSale('sale')"><i class="fa-solid fa-print"></i>Print Receipt</button>
                     </div>
                     <div class="col-lg-8">
-                        <h6>Sale Cart</h6>
-                        <div id="saleCartArea" class="mb-4"></div>
+                        <h6 class="mb-2">Sale cart</h6>
+                        <div id="saleCartArea" class="mb-2"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="pos-sale-action-bar border-top bg-white px-3 py-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-4 col-md-3">
+                        <span class="text-muted small d-block">Total</span>
+                        <span class="fw-bold fs-5" id="saleTotalDisplay">Rs 0</span>
+                    </div>
+                    <div class="col-4 col-md-3">
+                        <span class="text-muted small d-block">Remaining</span>
+                        <span class="fw-semibold" id="saleRemainingDisplay">Rs 0</span>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex flex-wrap gap-2 justify-content-md-end align-items-center">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="salePayFullAmount()" title="Received = total">Pay full</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="salePayCredit()" title="On credit">Credit</button>
+                        ${currentEditTxId ? '<button type="button" class="btn btn-outline-secondary btn-lg" onclick="currentEditTxId=null; renderSale(\'sale\')">Cancel</button>' : ''}
+                        <button type="button" class="btn btn-outline-secondary btn-lg" onclick="printSale('sale')" title="Print receipt" aria-label="Print receipt"><i class="fa-solid fa-print"></i></button>
+                        <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="btnSaveSale" onclick="saveSale()"><i class="fa-solid fa-floppy-disk me-1"></i>${currentEditTxId ? 'Update' : 'Save'} sale</button>
                     </div>
                 </div>
             </div>
@@ -279,9 +316,10 @@ async function renderSale(type = 'sale') {
         calcRemaining();
         updateCustomerAutoFill();
         toggleSaleBankAccount();
-        if (usesScanFirstProductFlow()) {
+        if (showSaleBarcodeField()) {
             document.getElementById('saleBarcode')?.focus();
         }
+        updateSaleTotals();
     }
 }
 
@@ -547,7 +585,7 @@ function handleSaleBarcodeScan(event) {
     const barcodeField = document.getElementById('saleBarcode');
     const product = getProductByBarcode(barcodeField?.value);
     if (!product) {
-        alert('No product found for this barcode.');
+        posToast('No product found for this barcode.', 'error');
         return;
     }
 
@@ -557,7 +595,9 @@ function handleSaleBarcodeScan(event) {
     updateSaleProductDetails();
     document.getElementById('saleQty').value = parseAmount(document.getElementById('saleQty').value) || 1;
     calcSaleLineTotal();
+    addSaleItem();
     barcodeField.value = '';
+    barcodeField.focus();
 }
 
 function calcSaleLineTotal() {
@@ -576,7 +616,7 @@ function addSaleItem() {
     const rate = parseAmount(document.getElementById('saleRate').value);
 
     if (!product || quantity <= 0 || rate <= 0) {
-        alert('Select a product and enter a valid quantity and rate.');
+        posToast('Select a product and enter a valid quantity and rate.', 'error');
         return;
     }
 
@@ -594,7 +634,7 @@ function addSaleItem() {
     calcSaleLineTotal();
     renderSaleCart();
     updateSaleTotals();
-    if (usesScanFirstProductFlow()) {
+    if (showSaleBarcodeField()) {
         document.getElementById('saleBarcode')?.focus();
     }
 }
@@ -609,6 +649,8 @@ function updateSaleTotals() {
     const total = saleCart.reduce((sum, item) => sum + parseAmount(item.total), 0);
     const totalField = document.getElementById('saleTotal');
     if (totalField) totalField.value = formatAmount(total);
+    const totalDisplay = document.getElementById('saleTotalDisplay');
+    if (totalDisplay) totalDisplay.textContent = 'Rs ' + formatAmount(total);
     calcRemaining();
 }
 
@@ -618,6 +660,8 @@ function calcRemaining() {
     const remaining = total - paid;
     const field = document.getElementById('saleRemaining');
     if (field) field.value = formatAmount(remaining);
+    const remDisplay = document.getElementById('saleRemainingDisplay');
+    if (remDisplay) remDisplay.textContent = 'Rs ' + formatAmount(remaining);
 }
 
 function loadAdvProducts() {
@@ -661,7 +705,7 @@ function addAdvanceItem() {
     const rate = parseAmount(document.getElementById('advRate').value);
 
     if (!product || quantity <= 0 || rate <= 0) {
-        alert('Select a product and enter a valid quantity and rate.');
+        posToast('Select a product and enter a valid quantity and rate.', 'error');
         return;
     }
 
@@ -713,13 +757,20 @@ function updateAdvanceTotals() {
     const remainingField = document.getElementById('advRemaining');
     if (totalField) totalField.value = formatAmount(total);
     if (remainingField) remainingField.value = formatAmount(remaining);
+    const totalDisplay = document.getElementById('advTotalDisplay');
+    const remDisplay = document.getElementById('advRemainingDisplay');
+    if (totalDisplay) totalDisplay.textContent = 'Rs ' + formatAmount(total);
+    if (remDisplay) remDisplay.textContent = 'Rs ' + formatAmount(remaining);
 }
 
 async function saveSale() {
     if (!saleCart.length) {
-        alert('Add at least one product to the cart.');
+        posToast('Add at least one product to the cart.', 'error');
         return;
     }
+    if (!posBeginSave()) return;
+    const btn = document.getElementById('btnSaveSale');
+    if (btn) btn.disabled = true;
 
     const payload = {
         type: 'sale',
@@ -737,27 +788,41 @@ async function saveSale() {
         ? apiUrl + '/transactions/update/' + currentEditTxId 
         : apiUrl + '/transactions';
 
-    await fetch(url, {
+    const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
     });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || result.success === false) {
+        posToast(result.message || 'Could not save sale.', 'error');
+        posEndSave();
+        if (btn) btn.disabled = false;
+        return;
+    }
 
+    posToast(currentEditTxId ? 'Sale updated.' : 'Sale saved.');
     saleCart = [];
     currentEditTxId = null;
+    posEndSave();
     await loadData();
     renderSale('sale');
 }
 
 async function saveAdvancePurchase() {
     if (!advanceCart.length) {
-        alert('Add at least one product to the cart.');
+        posToast('Add at least one product to the cart.', 'error');
         return;
     }
+    if (!posBeginSave()) return;
+    const pbtn = document.getElementById('btnSavePurchase');
+    if (pbtn) pbtn.disabled = true;
 
     const companyId = document.getElementById('advCompany').value;
     if (!companyId) {
-        alert('Select a supplier first.');
+        posToast('Select a supplier first.', 'error');
+        posEndSave();
+        if (pbtn) pbtn.disabled = false;
         return;
     }
 
@@ -778,14 +843,23 @@ async function saveAdvancePurchase() {
         ? apiUrl + '/transactions/update/' + currentEditTxId 
         : apiUrl + '/transactions';
 
-    await fetch(url, {
+    const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
     });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok || result.success === false) {
+        posToast(result.message || 'Could not save purchase.', 'error');
+        posEndSave();
+        if (pbtn) pbtn.disabled = false;
+        return;
+    }
 
+    posToast(currentEditTxId ? 'Purchase updated.' : 'Purchase saved.');
     advanceCart = [];
     currentEditTxId = null;
+    posEndSave();
     await loadData();
     renderSale('purchase');
 }
@@ -827,7 +901,7 @@ function printHtml(html) {
 function printSale(type) {
     if (type === 'sale') {
         if (!saleCart.length) {
-            alert('Add items to the sale cart first.');
+            posToast('Add items to the sale cart first.', 'error');
             return;
         }
 
@@ -844,7 +918,7 @@ function printSale(type) {
     }
 
     if (!advanceCart.length) {
-        alert('Add items to the purchase cart first.');
+        posToast('Add items to the purchase cart first.', 'error');
         return;
     }
 
@@ -1023,7 +1097,7 @@ ${renderReceiptBranding(title, formatSiteDate(new Date()), [
 function sendHistoryWhatsapp(type, entityName, mobile, transactions, totalPurchases, totalPaid) {
     const normalizedMobile = normalizeWhatsappNumber(mobile);
     if (!normalizedMobile) {
-        alert('Mobile number is missing or invalid.');
+        posToast('Mobile number is missing or invalid.', 'error');
         return;
     }
 

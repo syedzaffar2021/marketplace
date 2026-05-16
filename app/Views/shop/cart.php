@@ -34,7 +34,7 @@ $back = site_url('shop/' . rawurlencode($slug));
         </div>
     <?php else: ?>
         <div class="row g-4">
-            <div class="col-lg-7">
+            <div class="col-lg-8">
                 <div class="card border-0 shadow-sm mb-3">
                     <div class="card-body">
                         <h2 class="h5 mb-3">Cart items</h2>
@@ -87,7 +87,7 @@ $back = site_url('shop/' . rawurlencode($slug));
                 </div>
             </div>
 
-            <div class="col-lg-5">
+            <div class="col-lg-4">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body">
                         <h2 class="h5 mb-3">Checkout</h2>

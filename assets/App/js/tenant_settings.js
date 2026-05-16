@@ -6,7 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const B = (window.site?.base_url || '/').replace(/\/?$/, '/');
 
   function toast(msg, type = 'success') {
-    Swal.fire({ icon: type, title: msg, confirmButtonText: 'OK' });
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: type === 'error' ? 'error' : 'success',
+      title: msg,
+      showConfirmButton: false,
+      timer: type === 'error' ? 4500 : 2800,
+      timerProgressBar: true,
+    });
   }
 
   function csrfBody(extra = {}) {
@@ -100,10 +108,49 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           </div>
         </div>
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button class="accordion-button collapsed py-2" type="button" data-bs-toggle="collapse" data-bs-target="#notifA3">Recent outbox</button>
+          </h2>
+          <div id="notifA3" class="accordion-collapse collapse" data-bs-parent="#notifAccordion">
+            <div id="tenantOutboxMount" class="accordion-body p-0">
+              <p class="text-muted small p-3 mb-0">Expand to load recent queued messages.</p>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="text-end">
         <button type="button" class="btn btn-sm btn-primary" id="btnSaveTenantNotif"><i class="fa fa-save"></i> Save notifications</button>
       </div>`;
+  }
+
+
+  async function loadOutbox() {
+    const mount = document.getElementById('tenantOutboxMount');
+    if (!mount) return;
+    mount.innerHTML = '<p class="text-muted small p-3 mb-0">Loading…</p>';
+    try {
+      const res = await fetch(B + 'settings/tenant/notifications/outbox');
+      const json = await res.json();
+      if (!json.success) {
+        mount.innerHTML = `<p class="text-danger small p-3 mb-0">${json.message || 'Could not load'}</p>`;
+        return;
+      }
+      const rows = json.data || [];
+      if (!rows.length) {
+        mount.innerHTML = '<p class="text-muted small p-3 mb-0">No messages yet. Queue a test SMS or run <code>php spark notifications:dispatch</code>.</p>';
+        return;
+      }
+      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      mount.innerHTML = `<div class="table-responsive"><table class="table table-sm table-striped mb-0">
+        <thead><tr><th>ID</th><th>Channel</th><th>Status</th><th>Type</th><th>To</th><th>Preview</th></tr></thead>
+        <tbody>${rows.map((r) => {
+          const badge = r.status === 'sent' ? 'bg-success' : r.status === 'failed' ? 'bg-danger' : 'bg-secondary';
+          return `<tr><td>${r.id}</td><td>${esc(r.channel)}</td><td><span class="badge ${badge}">${esc(r.status)}</span></td><td class="small">${esc(r.event_type)}</td><td class="small">${esc(r.recipient)}</td><td class="small text-muted">${esc(r.preview)}${r.last_error ? `<br><span class="text-danger">${esc(r.last_error)}</span>` : ''}</td></tr>`;
+        }).join('')}</tbody></table></div>`;
+    } catch (e) {
+      mount.innerHTML = `<p class="text-danger small p-3 mb-0">${e.message}</p>`;
+    }
   }
 
   function readNotificationsForm() {
@@ -155,9 +202,17 @@ document.addEventListener('DOMContentLoaded', () => {
           const j = await r.json();
           if (!r.ok || !j.success) throw new Error(j.message || 'Failed');
           toast(j.message || 'Queued.');
+          const ob = document.getElementById('tenantOutboxMount');
+          if (ob?.dataset.loaded) loadOutbox();
         } catch (e) {
           toast(e.message, 'error');
         }
+      });
+      document.getElementById('notifA3')?.addEventListener('shown.bs.collapse', () => {
+        const ob = document.getElementById('tenantOutboxMount');
+        if (!ob || ob.dataset.loaded) return;
+        ob.dataset.loaded = '1';
+        loadOutbox();
       });
     }
     wireNotifUi();

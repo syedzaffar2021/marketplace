@@ -1,13 +1,13 @@
 <?= $this->extend('shop/layout') ?>
 <?= $this->section('shop_content') ?>
 
-<nav class="navbar navbar-dark bg-primary mb-4 shadow-sm">
+<nav class="navbar navbar-dark bg-primary mb-4 shadow-sm shop-navbar">
     <div class="container d-flex justify-content-between align-items-center">
         <div>
             <span class="navbar-brand mb-0 h1 fs-4"><?= esc($tenant['name'] ?? 'Store') ?></span>
             <span class="text-white-50 small">Public catalog</span>
         </div>
-        <a href="<?= esc(site_url('shop/' . rawurlencode((string) ($tenant['slug'] ?? '')) . '/cart')) ?>" class="btn btn-outline-secondary btn-sm">
+        <a href="<?= esc(site_url('shop/' . rawurlencode((string) ($tenant['slug'] ?? '')) . '/cart')) ?>" class="btn btn-sm btn-cart">
             Cart (<?= esc($cartCount ?? 0) ?>)
         </a>
     </div>

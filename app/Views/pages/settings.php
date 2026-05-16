@@ -60,6 +60,7 @@
         <div class="tab-content pt-3">
             <!-- GENERAL TAB -->
             <div class="tab-pane fade show active" id="pane-general" role="tabpanel">
+                <div id="settingsSetupMount" class="mb-3"></div>
                 <form id="formGeneral" autocomplete="off">
 
                     <div class="card card-primary card-outline">
@@ -480,6 +481,7 @@ window.siteData.csrfName = '<?= esc(csrf_token()) ?>';
 window.siteData.csrfHash = '<?= esc(csrf_hash()) ?>';
 </script>
 <script src="<?= asset('app/js/settings_tabs.js') ?>"></script>
+<script src="<?= asset('app/js/settings_setup.js') ?>"></script>
 <script src="<?= asset('app/js/tenant_settings.js') ?>"></script>
 <script src="<?= asset('app/js/settings_integrations.js') ?>"></script>
 <script>

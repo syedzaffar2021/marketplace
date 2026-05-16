@@ -119,6 +119,100 @@
         </div>
         <div id="posContent" class="mt-3" role="region" aria-live="polite" aria-busy="false" aria-label="POS panel"></div>
 
+<!-- Receive customer payment -->
+<div class="modal fade" id="receivePaymentModal" tabindex="-1" aria-labelledby="receivePaymentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="receivePaymentModalLabel">Receive payment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rpTxId">
+                <div class="mb-3">
+                    <label class="form-label">Customer</label>
+                    <input type="text" class="form-control" id="rpCustomer" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Remaining balance</label>
+                    <input type="number" class="form-control" id="rpRemaining" readonly step="0.01">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Amount to receive</label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" id="rpAmount" placeholder="0.00" step="0.01" min="0">
+                        <button type="button" class="btn btn-outline-primary" onclick="setReceivePaymentFull()">Full balance</button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Payment method</label>
+                    <select class="form-control" id="rpPaymentMethod" onchange="toggleRpBankAccount()">
+                        <option value="cash">Cash</option>
+                        <option value="bank">Bank</option>
+                        <option value="easypaisa">Easypaisa</option>
+                        <option value="jazzcash">JazzCash</option>
+                    </select>
+                </div>
+                <div class="mb-0" id="rpBankAccountArea" style="display:none;">
+                    <label class="form-label">Account</label>
+                    <select class="form-control" id="rpBankAccount"><option value="">Select account</option></select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnSavePaymentReceipt" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk me-1"></i>Save &amp; print</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pay supplier -->
+<div class="modal fade" id="receivePurchaseModal" tabindex="-1" aria-labelledby="receivePurchaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="receivePurchaseModalLabel">Pay supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ppTxId">
+                <div class="mb-3">
+                    <label class="form-label">Supplier</label>
+                    <input type="text" class="form-control" id="ppCompany" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Remaining balance</label>
+                    <input type="number" class="form-control" id="ppRemaining" readonly step="0.01">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Amount to pay</label>
+                    <div class="input-group">
+                        <input type="number" class="form-control" id="ppAmount" placeholder="0.00" step="0.01" min="0">
+                        <button type="button" class="btn btn-outline-primary" onclick="setPurchasePaymentFull()">Full balance</button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Payment method</label>
+                    <select class="form-control" id="ppPaymentMethod" onchange="togglePpBankAccount()">
+                        <option value="cash">Cash</option>
+                        <option value="bank">Bank</option>
+                        <option value="easypaisa">Easypaisa</option>
+                        <option value="jazzcash">JazzCash</option>
+                    </select>
+                </div>
+                <div class="mb-0" id="ppBankAccountArea" style="display:none;">
+                    <label class="form-label">Account</label>
+                    <select class="form-control" id="ppBankAccount"><option value="">Select account</option></select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnSavePurchasePaymentReceipt" onclick="savePurchasePaymentReceipt()"><i class="fa-solid fa-floppy-disk me-1"></i>Save &amp; print</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- History Modal -->
 <div class="modal fade" id="historyModal" tabindex="-1" aria-labelledby="historyModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-fullscreen-md-down modal-xl modal-dialog-scrollable">

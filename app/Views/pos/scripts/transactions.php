@@ -78,14 +78,14 @@ function togglePreBookingFilter(tableId) {
 }
 
 async function completePreBooking(txId) {
-    if (!confirm('Mark this pre-booking as complete?')) return;
+    if (!(await posConfirm('Mark this pre-booking as complete?'))) return;
     const resp = await fetch(apiUrl + '/transactions/complete/' + txId, { method: 'POST' });
     const result = await resp.json();
     if (result.success) {
         await loadData();
         renderSalesList();
     } else {
-        alert('Error: ' + (result.message || 'Failed to complete pre-booking'));
+        posToast('Error: ' + (result.message || 'Failed to complete pre-booking'), 'error');
     }
 }
 
@@ -96,7 +96,7 @@ async function editTransaction(id, type) {
     } else if (type === 'purchase' || type === 'advance_purchase') {
         currentPanel = 'purchase';
     } else {
-        alert('This transaction type cannot be edited directly.');
+        posToast('This transaction type cannot be edited directly.', 'error');
         currentEditTxId = null;
         return;
     }
@@ -147,32 +147,19 @@ async function renderPendingPayments() {
             }).join('') || '<tr><td colspan="8">No pending payments</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('pending_payments', result.pagination, result.data.length, 'records')}
-        <div id="receivePaymentModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:440px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
-            <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closeReceivePaymentForm()">&times;</div>
-            <h4>Receive Payment</h4>
-            <div class="form-group mb-3"><label>Transaction ID:</label><input type="text" class="form-control" id="rpTxId" readonly></div>
-            <div class="form-group mb-3"><label>Customer:</label><input type="text" class="form-control" id="rpCustomer" readonly></div>
-            <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="rpRemaining" readonly step="0.01"></div>
-            <div class="form-group mb-3"><label>Amount to Receive:</label><input type="number" class="form-control" id="rpAmount" placeholder="Enter amount" step="0.01" required></div>
-            <div class="form-group mb-3"><label>Payment Method:</label><select class="form-control" id="rpPaymentMethod" onchange="toggleRpBankAccount()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></div>
-            <div class="form-group mb-3" id="rpBankAccountArea" style="display:none;"><label>Account:</label><select class="form-control" id="rpBankAccount"><option value="">Select Account</option></select></div>
-            <button class="btn btn-primary" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
-            <button class="btn btn-secondary" onclick="closeReceivePaymentForm()">Cancel</button>
-        </div>
-        <div id="receivePaymentOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closeReceivePaymentForm()"></div>
     `;
 }
 
 function openPendingPaymentWhatsapp(txId) {
     const tx = _pendingTxCache[txId];
     if (!tx) {
-        alert('Transaction data not loaded. Please refresh the page.');
+        posToast('Transaction data not loaded. Please refresh the page.', 'error');
         return;
     }
 
     const mobile = normalizeWhatsappNumber(tx.customer_mobile || '');
     if (!mobile) {
-        alert('Customer mobile number is missing or invalid.');
+        posToast('Customer mobile number is missing or invalid.', 'error');
         return;
     }
 
@@ -187,7 +174,7 @@ function openPendingPaymentWhatsapp(txId) {
 async function sendCustomerHistoryWhatsapp(customerId, customerName, mobile, openingTotal = 0, openingPaid = 0) {
     const normalizedMobile = normalizeWhatsappNumber(mobile);
     if (!normalizedMobile) {
-        alert('Customer mobile number is missing or invalid.');
+        posToast('Customer mobile number is missing or invalid.', 'error');
         return;
     }
 
@@ -214,7 +201,7 @@ async function sendCustomerHistoryWhatsapp(customerId, customerName, mobile, ope
         });
     } catch (e) {
         console.error('WhatsApp history error:', e);
-        alert('Failed to load customer history.');
+        posToast('Failed to load customer history.', 'error');
         return;
     }
 
@@ -256,19 +243,6 @@ async function renderPendingPurchases() {
             <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_receipts', paymentReceiptsPage.pagination, paymentReceiptsPage.data.length, 'receipts')}
-        <div id="receivePurchaseModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:white; border:2px solid #333; padding:20px; z-index:1000; min-width:440px; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
-            <div style="position:absolute; top:10px; right:10px; cursor:pointer; font-size:20px;" onclick="closePurchasePaymentForm()">&times;</div>
-            <h4>Pay Supplier</h4>
-            <div class="form-group mb-3"><label>Transaction ID:</label><input type="text" class="form-control" id="ppTxId" readonly></div>
-            <div class="form-group mb-3"><label>Supplier:</label><input type="text" class="form-control" id="ppCompany" readonly></div>
-            <div class="form-group mb-3"><label>Remaining Amount:</label><input type="number" class="form-control" id="ppRemaining" readonly step="0.01"></div>
-            <div class="form-group mb-3"><label>Amount to Pay:</label><input type="number" class="form-control" id="ppAmount" placeholder="Enter amount" step="0.01" required></div>
-            <div class="form-group mb-3"><label>Payment Method:</label><select class="form-control" id="ppPaymentMethod" onchange="togglePpBankAccount()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option></select></div>
-            <div class="form-group mb-3" id="ppBankAccountArea" style="display:none;"><label>Account:</label><select class="form-control" id="ppBankAccount"><option value="">Select Account</option></select></div>
-            <button class="btn btn-primary" onclick="savePurchasePaymentReceipt()"><i class="fa-solid fa-floppy-disk"></i>Save & Print</button>
-            <button class="btn btn-secondary" onclick="closePurchasePaymentForm()">Cancel</button>
-        </div>
-        <div id="receivePurchaseOverlay" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.5); z-index:999;" onclick="closePurchasePaymentForm()"></div>
     `;
 }
 
@@ -297,48 +271,59 @@ function togglePpBankAccount() {
 // Cached pending tx rows (server-paginated — state.transactions is not used)
 let _pendingTxCache = {};
 
+function setReceivePaymentFull() {
+    const rem = document.getElementById('rpRemaining');
+    const amt = document.getElementById('rpAmount');
+    if (rem && amt) amt.value = rem.value;
+}
+
+function setPurchasePaymentFull() {
+    const rem = document.getElementById('ppRemaining');
+    const amt = document.getElementById('ppAmount');
+    if (rem && amt) amt.value = rem.value;
+}
+
 function openReceivePaymentForm(txId) {
     const tx = _pendingTxCache[txId];
     if (!tx) {
-        alert('Transaction data not loaded. Please refresh the page.');
+        posToast('Transaction data not loaded. Please refresh the page.', 'error');
         return;
     }
 
     document.getElementById('rpTxId').value = tx.id;
     document.getElementById('rpCustomer').value = tx.customer_name || 'Walk-in';
-    document.getElementById('rpRemaining').value = parseAmount(tx.remaining);
+    document.getElementById('rpRemaining').value = formatAmount(parseAmount(tx.remaining));
     document.getElementById('rpAmount').value = '';
     document.getElementById('rpPaymentMethod').value = 'cash';
-    document.getElementById('rpBankAccountArea').style.display = 'none';
-    document.getElementById('receivePaymentModal').style.display = 'block';
-    document.getElementById('receivePaymentOverlay').style.display = 'block';
+    toggleRpBankAccount();
+    const modal = document.getElementById('receivePaymentModal');
+    if (modal) showPosModal('receivePaymentModal');
+    setTimeout(() => document.getElementById('rpAmount')?.focus(), 300);
 }
 
 function closeReceivePaymentForm() {
-    document.getElementById('receivePaymentModal').style.display = 'none';
-    document.getElementById('receivePaymentOverlay').style.display = 'none';
+    hidePosModal('receivePaymentModal');
 }
 
 function openPurchasePaymentForm(txId) {
     const tx = _pendingTxCache[txId];
     if (!tx) {
-        alert('Transaction data not loaded. Please refresh the page.');
+        posToast('Transaction data not loaded. Please refresh the page.', 'error');
         return;
     }
 
     document.getElementById('ppTxId').value = tx.id;
     document.getElementById('ppCompany').value = tx.company_name || getCompany(tx.company_id)?.name || 'N/A';
-    document.getElementById('ppRemaining').value = parseAmount(tx.remaining);
+    document.getElementById('ppRemaining').value = formatAmount(parseAmount(tx.remaining));
     document.getElementById('ppAmount').value = '';
     document.getElementById('ppPaymentMethod').value = 'cash';
-    document.getElementById('ppBankAccountArea').style.display = 'none';
-    document.getElementById('receivePurchaseModal').style.display = 'block';
-    document.getElementById('receivePurchaseOverlay').style.display = 'block';
+    togglePpBankAccount();
+    if (document.getElementById('receivePurchaseModal')) showPosModal('receivePurchaseModal');
+    setTimeout(() => document.getElementById('ppAmount')?.focus(), 300);
 }
 
 function closePurchasePaymentForm() {
-    document.getElementById('receivePurchaseModal').style.display = 'none';
-    document.getElementById('receivePurchaseOverlay').style.display = 'none';
+    hidePosModal('receivePurchaseModal');
 }
 
 async function savePaymentReceipt() {
@@ -349,17 +334,17 @@ async function savePaymentReceipt() {
     const tx = _pendingTxCache[txId];
 
     if (!tx) {
-        alert('Transaction not found. Please reopen the receive payment form.');
+        posToast('Transaction not found. Please reopen the receive payment form.', 'error');
         return;
     }
 
     if (amount <= 0) {
-        alert('Please enter a valid amount.');
+        posToast('Please enter a valid amount.', 'error');
         return;
     }
 
     if (amount > parseAmount(tx.remaining)) {
-        alert('Amount cannot be greater than remaining balance');
+        posToast('Amount cannot be greater than remaining balance', 'error');
         return;
     }
 
@@ -389,6 +374,7 @@ async function savePaymentReceipt() {
 
     closeReceivePaymentForm();
     renderPendingPayments();
+    posToast('Payment recorded.');
 }
 
 async function savePurchasePaymentReceipt() {
@@ -399,17 +385,17 @@ async function savePurchasePaymentReceipt() {
     const tx = _pendingTxCache[txId];
 
     if (!tx) {
-        alert('Transaction not found. Please reopen the purchase payment form.');
+        posToast('Transaction not found. Please reopen the purchase payment form.', 'error');
         return;
     }
 
     if (amount <= 0) {
-        alert('Please enter a valid amount.');
+        posToast('Please enter a valid amount.', 'error');
         return;
     }
 
     if (amount > parseAmount(tx.remaining)) {
-        alert('Amount cannot be greater than remaining balance');
+        posToast('Amount cannot be greater than remaining balance', 'error');
         return;
     }
 
@@ -439,6 +425,7 @@ async function savePurchasePaymentReceipt() {
 
     closePurchasePaymentForm();
     renderPendingPurchases();
+    posToast('Purchase payment recorded.');
 }
 
 function generatePaymentReceiptHTML(data, date = null) {
@@ -504,7 +491,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
 }
 
 async function deleteTransaction(id, panel = 'transactions') {
-    if (!confirm('Delete record?')) return;
+    if (!(await posConfirm('Delete this record? This cannot be undone.'))) return;
     await fetch(apiUrl + '/transactions/delete/' + id, { method: 'POST' });
     await loadData();
 

@@ -201,6 +201,42 @@ class TenantSettings extends BaseController
         ]);
     }
 
+    public function getOutbox(): ResponseInterface
+    {
+        $tenantId = $this->requireTenantId();
+        if ($tenantId === null) {
+            return $this->denyNotJson('No tenant selected or not signed in.', 400);
+        }
+
+        if (! db_connect()->tableExists('notification_outbox')) {
+            return $this->response->setJSON(['success' => true, 'data' => []]);
+        }
+
+        $rows = (new NotificationOutboxModel())
+            ->where('tenant_id', $tenantId)
+            ->orderBy('id', 'DESC')
+            ->findAll(30);
+
+        $data = [];
+        foreach ($rows as $row) {
+            $payload = json_decode((string) ($row['payload'] ?? '{}'), true);
+            $body    = is_array($payload) ? (string) ($payload['body'] ?? '') : '';
+            $data[]  = [
+                'id'           => (int) ($row['id'] ?? 0),
+                'channel'      => (string) ($row['channel'] ?? ''),
+                'status'       => (string) ($row['status'] ?? ''),
+                'event_type'   => (string) ($row['type'] ?? ''),
+                'recipient'    => (string) ($row['recipient'] ?? ''),
+                'last_error'   => (string) ($row['last_error'] ?? ''),
+                'scheduled_at' => $row['scheduled_at'] ?? null,
+                'created_at'   => $row['created_at'] ?? null,
+                'preview'      => mb_strlen($body) > 80 ? mb_substr($body, 0, 80) . '…' : $body,
+            ];
+        }
+
+        return $this->response->setJSON(['success' => true, 'data' => $data]);
+    }
+
     public function getIntegrations(): ResponseInterface
     {
         $tenantId = $this->requireTenantId();
