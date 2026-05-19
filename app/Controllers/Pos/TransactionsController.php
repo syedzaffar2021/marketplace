@@ -205,8 +205,11 @@ class TransactionsController extends BasePosController
         $firstItem = $items[0] ?? null;
         $customerId = $post['customer_id'] ?? $oldTx['customer_id'];
 
-        if ($type === 'sale' && empty($post['customer_id']) && ! empty($post['customer_name']) && ! empty($post['customer_mobile'])) {
-            $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
+        if ($type === 'sale' && empty($post['customer_id']) && ! empty($post['customer_name'])) {
+            $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
+            $existingCustomer = $customerMobile !== ''
+                ? $this->customerModel->where('mobile', $customerMobile)->first()
+                : null;
             if ($existingCustomer) {
                 $customerId = $existingCustomer['id'];
                 if ($post['customer_name'] !== $existingCustomer['name']) {
@@ -215,7 +218,7 @@ class TransactionsController extends BasePosController
             } else {
                 $this->customerModel->insert([
                     'name' => $post['customer_name'],
-                    'mobile' => $post['customer_mobile'],
+                    'mobile' => $customerMobile !== '' ? $customerMobile : null,
                     'total_purchases' => $total,
                     'total_paid' => $paid,
                     'balance' => $remaining,
@@ -348,8 +351,11 @@ class TransactionsController extends BasePosController
         $customerId = $post['customer_id'] ?? null;
         $customerWasCreated = false;
 
-        if ($type === 'sale' && empty($customerId) && ! empty($post['customer_name']) && ! empty($post['customer_mobile'])) {
-            $existingCustomer = $this->customerModel->where('mobile', $post['customer_mobile'])->first();
+        if ($type === 'sale' && empty($customerId) && ! empty($post['customer_name'])) {
+            $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
+            $existingCustomer = $customerMobile !== ''
+                ? $this->customerModel->where('mobile', $customerMobile)->first()
+                : null;
             if ($existingCustomer) {
                 $customerId = $existingCustomer['id'];
                 if (! empty($post['customer_name']) && $post['customer_name'] !== $existingCustomer['name']) {
@@ -358,7 +364,7 @@ class TransactionsController extends BasePosController
             } else {
                 $this->customerModel->insert([
                     'name' => $post['customer_name'],
-                    'mobile' => $post['customer_mobile'],
+                    'mobile' => $customerMobile !== '' ? $customerMobile : null,
                     'total_purchases' => $total,
                     'total_paid' => $paid,
                     'balance' => $remaining,

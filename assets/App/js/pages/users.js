@@ -86,7 +86,7 @@ $(function () {
             ${avatarBadge(username)}
             <div class="ms-3">
               <h6 class="mb-0 fw-semibold">${username}</h6>
-              <small class="text-muted">ID: ${row.id}</small>
+              <small class="text-muted">${row.email || 'No email'} · ID: ${row.id}</small>
             </div>
           </div>
         `,
@@ -237,6 +237,7 @@ $(function () {
 
     $('#user_id').val(row.id);
     $('#username').val(row.username);
+    $('#email').val(row.email || '');
     $('#active').prop('checked', !!row.active);
     $('#password').val('');
     $('#userGroupsInline input[type=checkbox]').prop('checked', false);

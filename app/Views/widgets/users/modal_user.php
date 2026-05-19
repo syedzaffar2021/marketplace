@@ -23,6 +23,11 @@
         </div>
 
         <div class="mb-3">
+          <label class="form-label small mb-1">Email</label>
+          <input type="email" class="form-control form-control-sm" name="email" id="email" required autocomplete="off">
+        </div>
+
+        <div class="mb-3">
           <label class="form-label small mb-1">
             Password <span class="text-muted">(leave blank to keep)</span>
           </label>

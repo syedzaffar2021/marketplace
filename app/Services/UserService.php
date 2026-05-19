@@ -111,6 +111,16 @@ class UserService
         if (empty($data['username'])) {
             throw new RuntimeException('Username is required.');
         }
+        $data['email'] = strtolower(trim((string) ($data['email'] ?? '')));
+        if ($data['email'] === '') {
+            throw new RuntimeException('Email is required.');
+        }
+        if (! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Email is not valid.');
+        }
+        if ($this->emailExists($data['email'])) {
+            throw new RuntimeException('Email is already in use.');
+        }
         if (empty($data['password'])) {
             throw new RuntimeException('Password is required.');
         }
@@ -118,6 +128,7 @@ class UserService
         // Build entity
         $userEntity = new User([
             'username' => $data['username'],
+            'email'    => $data['email'],
             'password' => $data['password'], // Shield will hash based on its config
             'active'   => $data['active'] ?? 1,
         ]);
@@ -172,6 +183,17 @@ class UserService
             unset($data['password']);
         }
 
+        if (array_key_exists('email', $data)) {
+            $data['email'] = strtolower(trim((string) $data['email']));
+            if ($data['email'] === '') {
+                unset($data['email']);
+            } elseif (! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+                throw new RuntimeException('Email is not valid.');
+            } elseif ($this->emailExists($data['email'], (int) $user->id)) {
+                throw new RuntimeException('Email is already in use.');
+            }
+        }
+
         if (! empty($data['password'])) {
             // Shield normally handles hashing, but if you're doing manual:
             // $data['password'] = password_hash($data['password'], PASSWORD_DEFAULT);
@@ -181,7 +203,7 @@ class UserService
         // Fill other user properties
         $updatable = array_intersect_key(
             $data,
-            array_flip(['username', 'active'])
+            array_flip(['username', 'email', 'active'])
         );
 
         if (! empty($updatable)) {
@@ -437,6 +459,19 @@ class UserService
             'is_owner'   => $owner ? 1 : 0,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
+    }
+
+    protected function emailExists(string $email, ?int $ignoreUserId = null): bool
+    {
+        $builder = $this->db->table('auth_identities')
+            ->where('type', 'email_password')
+            ->where('secret', $email);
+
+        if ($ignoreUserId !== null) {
+            $builder->where('user_id !=', $ignoreUserId);
+        }
+
+        return $builder->countAllResults() > 0;
     }
 
     protected function assertUserInCurrentTenant(int $userId): void
