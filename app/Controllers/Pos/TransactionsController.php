@@ -225,6 +225,8 @@ class TransactionsController extends BasePosController
             }
         }
 
+        $paymentMethod = $this->normalizePaymentMethod($post['payment_method'] ?? null, $oldTx['payment_method'] ?? 'cash');
+
         $data = [
             'product_id' => $firstItem['product_id'] ?? ($post['product_id'] ?? $oldTx['product_id']),
             'company_id' => $post['company_id'] ?? $oldTx['company_id'],
@@ -236,7 +238,7 @@ class TransactionsController extends BasePosController
             'total' => $total,
             'paid' => $paid,
             'remaining' => $remaining,
-            'payment_method' => in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : ($oldTx['payment_method'] ?? 'cash'),
+            'payment_method' => $paymentMethod,
             'bank_account_id' => ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : ($oldTx['bank_account_id'] ?? null),
             'pre_booking' => isset($post['pre_booking']) ? (! empty($post['pre_booking']) ? 1 : 0) : $oldTx['pre_booking'],
             'delivery_date' => $post['delivery_date'] ?? $oldTx['delivery_date'],
@@ -293,6 +295,17 @@ class TransactionsController extends BasePosController
                 $this->bankAccountModel->update($tx['bank_account_id'], ['balance' => $newBalance]);
             }
         }
+    }
+
+    protected function normalizePaymentMethod(?string $paymentMethod, string $default = 'cash'): string
+    {
+        $allowedMethods = ['cash', 'bank', 'easypaisa', 'jazzcash'];
+
+        if (in_array($paymentMethod, $allowedMethods, true)) {
+            return $paymentMethod;
+        }
+
+        return in_array($default, $allowedMethods, true) ? $default : 'cash';
     }
 
     protected function store()
@@ -356,6 +369,8 @@ class TransactionsController extends BasePosController
             }
         }
 
+        $paymentMethod = $this->normalizePaymentMethod($post['payment_method'] ?? null);
+
         $data = [
             'type' => $type,
             'product_id' => $firstItem['product_id'] ?? ($post['product_id'] ?? null),
@@ -368,7 +383,7 @@ class TransactionsController extends BasePosController
             'total' => $total,
             'paid' => $paid,
             'remaining' => $remaining,
-            'payment_method' => in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash',
+            'payment_method' => $paymentMethod,
             'bank_account_id' => ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null,
             'pre_booking' => ! empty($post['pre_booking']) ? 1 : 0,
             'delivery_status' => ! empty($post['pre_booking']) ? 'pending' : 'completed',
@@ -470,7 +485,7 @@ class TransactionsController extends BasePosController
 
         $customerId = $transaction['customer_id'];
         $paymentAmount = (float) ($post['paid'] ?? 0);
-        $paymentMethod = in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash';
+        $paymentMethod = $this->normalizePaymentMethod($post['payment_method'] ?? null);
         $bankAccountId = ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null;
 
         $this->transactionModel->insert([
@@ -509,7 +524,7 @@ class TransactionsController extends BasePosController
         }
 
         $paymentAmount = (float) ($post['paid'] ?? 0);
-        $paymentMethod = in_array($post['payment_method'] ?? 'cash', ['cash', 'bank', 'easypaisa', 'jazzcash'], true) ? $post['payment_method'] : 'cash';
+        $paymentMethod = $this->normalizePaymentMethod($post['payment_method'] ?? null);
         $bankAccountId = ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null;
 
         $this->transactionModel->insert([
