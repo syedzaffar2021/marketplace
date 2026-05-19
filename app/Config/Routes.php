@@ -134,6 +134,9 @@ $routes->group('settings', ['filter' => 'session'], static function ($routes) {
     $routes->post('tenants', 'Tenants::store', ['filter' => 'accessguard:tenants.create', 'as' => 'tenants.store']);
     $routes->post('tenants/update/(:num)', 'Tenants::update/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.update']);
     $routes->post('tenants/toggle/(:num)', 'Tenants::toggleStatus/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.toggle']);
+    $routes->get('tenants/(:num)/users', 'Tenants::users/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.users']);
+    $routes->post('tenants/(:num)/users', 'Tenants::addUser/$1', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.users.add']);
+    $routes->post('tenants/(:num)/users/remove/(:num)', 'Tenants::removeUser/$1/$2', ['filter' => 'accessguard:tenants.edit', 'as' => 'tenants.users.remove']);
     $routes->post('save-general', 'Settings::saveGeneral');
     $routes->post('save-company', 'Settings::saveCompany');
     $routes->get('tenant/notifications', 'TenantSettings::getNotifications');

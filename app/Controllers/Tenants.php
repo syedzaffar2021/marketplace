@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\TenantModel;
 use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class Tenants extends BaseController
 {
@@ -197,6 +198,107 @@ class Tenants extends BaseController
         return redirect()->back()->with('notif_success', 'Tenant status updated.');
     }
 
+    public function users(int $id): ResponseInterface
+    {
+        $tenant = $this->findAccessibleTenant($id);
+
+        if (! $tenant) {
+            return $this->jsonError('Tenant not found.', 404);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'tenant'  => [
+                'id'   => (int) $tenant['id'],
+                'name' => (string) ($tenant['name'] ?? ''),
+            ],
+            'users'   => $this->tenantUsers($id),
+            'available_users' => $this->availableUsersForTenant($id),
+        ]);
+    }
+
+    public function addUser(int $id): ResponseInterface
+    {
+        $tenant = $this->findAccessibleTenant($id);
+
+        if (! $tenant) {
+            return $this->jsonError('Tenant not found.', 404);
+        }
+
+        $userId = (int) $this->request->getPost('user_id');
+        if ($userId <= 0) {
+            return $this->jsonError('Please select a user.', 422);
+        }
+
+        if (! $this->userExists($userId)) {
+            return $this->jsonError('User not found.', 404);
+        }
+
+        $db = db_connect();
+        $exists = $db->table('user_tenants')
+            ->where('tenant_id', $id)
+            ->where('user_id', $userId)
+            ->countAllResults() > 0;
+
+        if (! $exists) {
+            $db->table('user_tenants')->insert([
+                'user_id'    => $userId,
+                'tenant_id'  => $id,
+                'is_owner'   => $this->request->getPost('is_owner') === '1' ? 1 : 0,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            service('activityLogService')->log(
+                'tenant_user_added',
+                sprintf('User #%d was added to tenant "%s"', $userId, (string) ($tenant['name'] ?? ('Tenant #' . $id)))
+            );
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => $exists ? 'User is already assigned to this tenant.' : 'User added to tenant.',
+            'users'   => $this->tenantUsers($id),
+            'available_users' => $this->availableUsersForTenant($id),
+            'users_count' => $this->tenantUserCount($id),
+        ]);
+    }
+
+    public function removeUser(int $id, int $userId): ResponseInterface
+    {
+        $tenant = $this->findAccessibleTenant($id);
+
+        if (! $tenant) {
+            return $this->jsonError('Tenant not found.', 404);
+        }
+
+        $db = db_connect();
+        $assignedCount = $db->table('user_tenants')
+            ->where('tenant_id', $id)
+            ->countAllResults();
+
+        if ($assignedCount <= 1) {
+            return $this->jsonError('A tenant must have at least one assigned user.', 422);
+        }
+
+        $db->table('user_tenants')
+            ->where('tenant_id', $id)
+            ->where('user_id', $userId)
+            ->delete();
+
+        service('activityLogService')->log(
+            'tenant_user_removed',
+            sprintf('User #%d was removed from tenant "%s"', $userId, (string) ($tenant['name'] ?? ('Tenant #' . $id)))
+        );
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'User removed from tenant.',
+            'users'   => $this->tenantUsers($id),
+            'available_users' => $this->availableUsersForTenant($id),
+            'users_count' => $this->tenantUserCount($id),
+        ]);
+    }
+
     private function findAccessibleTenant(int $id): ?array
     {
         foreach (service('tenantContext')->availableTenants() as $tenant) {
@@ -206,6 +308,57 @@ class Tenants extends BaseController
         }
 
         return null;
+    }
+
+    private function tenantUsers(int $tenantId): array
+    {
+        return db_connect()->table('user_tenants')
+            ->select('users.id, users.username, users.active, auth_identities.secret AS email, user_tenants.is_owner, user_tenants.created_at')
+            ->join('users', 'users.id = user_tenants.user_id')
+            ->join('auth_identities', "auth_identities.user_id = users.id AND auth_identities.type = 'email_password'", 'left')
+            ->where('user_tenants.tenant_id', $tenantId)
+            ->orderBy('user_tenants.is_owner', 'DESC')
+            ->orderBy('users.username', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    private function availableUsersForTenant(int $tenantId): array
+    {
+        return db_connect()->table('users')
+            ->select('users.id, users.username, users.active, auth_identities.secret AS email')
+            ->join('auth_identities', "auth_identities.user_id = users.id AND auth_identities.type = 'email_password'", 'left')
+            ->where('users.deleted_at', null)
+            ->whereNotIn('users.id', static function ($builder) use ($tenantId) {
+                return $builder->select('user_id')
+                    ->from('user_tenants')
+                    ->where('tenant_id', $tenantId);
+            })
+            ->orderBy('users.username', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    private function tenantUserCount(int $tenantId): int
+    {
+        return db_connect()->table('user_tenants')
+            ->where('tenant_id', $tenantId)
+            ->countAllResults();
+    }
+
+    private function userExists(int $userId): bool
+    {
+        return db_connect()->table('users')
+            ->where('id', $userId)
+            ->where('deleted_at', null)
+            ->countAllResults() > 0;
+    }
+
+    private function jsonError(string $message, int $statusCode): ResponseInterface
+    {
+        return $this->response
+            ->setStatusCode($statusCode)
+            ->setJSON(['success' => false, 'message' => $message]);
     }
 
     private function normalizeSlug(string $value): string
