@@ -4,6 +4,7 @@
 $tenantContext = service('tenantContext');
 $currentTenant = $tenantContext->tenant();
 $availableTenants = $tenantContext->availableTenants();
+$canSwitchTenants = $tenantContext->canSwitchTenants();
 ?>
 
 <nav class="navbar navbar-top navbar-expand navbar-dark bg-primary border-bottom shadow-sm">
@@ -32,7 +33,7 @@ $availableTenants = $tenantContext->availableTenants();
                 <?= $this->renderSection('navbarActions') ?>
             </div>
 
-            <?php if ($currentTenant && count($availableTenants) > 1): ?>
+            <?php if ($currentTenant && $canSwitchTenants): ?>
                 <div class="dropdown me-3">
                     <button class="btn btn-outline-light btn-sm ux-navbar-tenant d-flex align-items-center text-white text-opacity-90"
                             id="navbarTenantDropdown"

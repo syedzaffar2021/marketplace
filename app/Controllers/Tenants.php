@@ -16,9 +16,8 @@ class Tenants extends BaseController
 
     public function index(): string
     {
-        $rows = $this->tenants
-            ->orderBy('name', 'ASC')
-            ->findAll();
+        $tenantContext = service('tenantContext');
+        $rows = $tenantContext->availableTenants();
 
         $db = db_connect();
         foreach ($rows as &$row) {
@@ -43,7 +42,7 @@ class Tenants extends BaseController
 
     public function edit(int $id): string|RedirectResponse
     {
-        $tenant = $this->tenants->find($id);
+        $tenant = $this->findAccessibleTenant($id);
 
         if (! $tenant) {
             return redirect()->to(site_url('settings/tenants'))->with('notif_error', 'Tenant not found.');
@@ -107,7 +106,7 @@ class Tenants extends BaseController
 
     public function update(int $id): RedirectResponse
     {
-        $tenant = $this->tenants->find($id);
+        $tenant = $this->findAccessibleTenant($id);
 
         if (! $tenant) {
             return redirect()->to(site_url('settings/tenants'))->with('notif_error', 'Tenant not found.');
@@ -163,6 +162,10 @@ class Tenants extends BaseController
         $tenantId = (int) $this->request->getPost('tenant_id');
         $tenantContext = service('tenantContext');
 
+        if (! $tenantContext->canSwitchTenants()) {
+            return redirect()->back()->with('notif_error', 'Tenant switching is not available for this account.');
+        }
+
         foreach ($tenantContext->availableTenants() as $tenant) {
             if ((int) $tenant['id'] === $tenantId) {
                 $tenantContext->setCurrent($tenantId);
@@ -175,7 +178,7 @@ class Tenants extends BaseController
 
     public function toggleStatus(int $id): RedirectResponse
     {
-        $tenant = $this->tenants->find($id);
+        $tenant = $this->findAccessibleTenant($id);
 
         if (! $tenant) {
             return redirect()->back()->with('notif_error', 'Tenant not found.');
@@ -192,6 +195,17 @@ class Tenants extends BaseController
         service('activityLogService')->log('tenant_status_updated', sprintf('Tenant "%s" status was updated', $tenant['name'] ?? ('Tenant #' . $id)));
 
         return redirect()->back()->with('notif_success', 'Tenant status updated.');
+    }
+
+    private function findAccessibleTenant(int $id): ?array
+    {
+        foreach (service('tenantContext')->availableTenants() as $tenant) {
+            if ((int) $tenant['id'] === $id) {
+                return $tenant;
+            }
+        }
+
+        return null;
     }
 
     private function normalizeSlug(string $value): string

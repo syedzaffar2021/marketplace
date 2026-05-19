@@ -28,21 +28,25 @@ class TenantContext
         $sessionTenantId = (int) (session()->get('current_tenant_id') ?? 0);
         $userId = $this->currentUserId();
 
-        if ($sessionTenantId > 0 && $this->canUseTenant($sessionTenantId, $userId)) {
-            return $this->setCurrent($sessionTenantId);
+        if ($userId !== null) {
+            $memberships = $this->userTenantMemberships($userId);
+            $scopedMemberships = $this->scopeMembershipsForUser($memberships);
+
+            if (count($scopedMemberships) === 1) {
+                return $this->setCurrent((int) $scopedMemberships[0]['tenant_id']);
+            }
+
+            if (count($scopedMemberships) > 1) {
+                if ($sessionTenantId > 0 && $this->canUseTenant($sessionTenantId, $userId)) {
+                    return $this->setCurrent($sessionTenantId);
+                }
+
+                return $this->setCurrent((int) $scopedMemberships[0]['tenant_id']);
+            }
         }
 
-        if ($userId !== null) {
-            $membership = $this->db->table('user_tenants')
-                ->where('user_id', $userId)
-                ->orderBy('is_owner', 'DESC')
-                ->orderBy('tenant_id', 'ASC')
-                ->get(1)
-                ->getRowArray();
-
-            if ($membership) {
-                return $this->setCurrent((int) $membership['tenant_id']);
-            }
+        if ($sessionTenantId > 0 && $this->canUseTenant($sessionTenantId, $userId)) {
+            return $this->setCurrent($sessionTenantId);
         }
 
         $defaultTenantId = $this->defaultTenantId();
@@ -83,7 +87,7 @@ class TenantContext
             return $tenant ? [$tenant] : [];
         }
 
-        return $this->db->table('tenants')
+        $tenants = $this->db->table('tenants')
             ->select('tenants.*')
             ->join('user_tenants', 'user_tenants.tenant_id = tenants.id')
             ->where('user_tenants.user_id', $userId)
@@ -91,6 +95,15 @@ class TenantContext
             ->orderBy('tenants.name', 'ASC')
             ->get()
             ->getResultArray();
+
+        return $this->scopeTenantsForUser($tenants);
+    }
+
+    public function canSwitchTenants(): bool
+    {
+        $userId = $this->currentUserId();
+
+        return $userId !== null && count($this->availableTenants()) > 1;
     }
 
     public function setCurrent(int $tenantId): int
@@ -122,6 +135,39 @@ class TenantContext
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    private function userTenantMemberships(int $userId): array
+    {
+        return $this->db->table('user_tenants')
+            ->select('user_tenants.tenant_id, tenants.slug')
+            ->join('tenants', 'tenants.id = user_tenants.tenant_id')
+            ->where('user_tenants.user_id', $userId)
+            ->where('tenants.is_active', 1)
+            ->orderBy('user_tenants.is_owner', 'DESC')
+            ->orderBy('user_tenants.tenant_id', 'ASC')
+            ->get()
+            ->getResultArray();
+    }
+
+    private function scopeMembershipsForUser(array $memberships): array
+    {
+        $nonDefault = array_values(array_filter(
+            $memberships,
+            static fn (array $membership): bool => ($membership['slug'] ?? '') !== 'default'
+        ));
+
+        return count($nonDefault) === 1 ? $nonDefault : $memberships;
+    }
+
+    private function scopeTenantsForUser(array $tenants): array
+    {
+        $nonDefault = array_values(array_filter(
+            $tenants,
+            static fn (array $tenant): bool => ($tenant['slug'] ?? '') !== 'default'
+        ));
+
+        return count($nonDefault) === 1 ? $nonDefault : $tenants;
     }
 
     private function canUseTenant(int $tenantId, ?int $userId): bool

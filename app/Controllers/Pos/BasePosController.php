@@ -160,7 +160,7 @@ abstract class BasePosController extends BaseController
     {
         $tenantId = $this->tenantId();
 
-        return $tenantId === null ? '1=1' : $alias . '.tenant_id = ' . (int) $tenantId;
+        return $tenantId === null ? '1=0' : $alias . '.tenant_id = ' . (int) $tenantId;
     }
 
     protected function normalizeTransactionItems(array $post, ?string $type): array

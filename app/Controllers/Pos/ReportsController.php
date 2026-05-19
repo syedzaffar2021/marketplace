@@ -27,6 +27,8 @@ class ReportsController extends BasePosController
             $this->transactionModel->applyPeriodFilter($builder, $period);
             if ($tenantId !== null) {
                 $builder->where('tenant_id', $tenantId);
+            } else {
+                $builder->where('1 = 0', null, false);
             }
             if ($customerId) {
                 $builder->where('customer_id', $customerId);

@@ -20,6 +20,8 @@ abstract class TenantAwareModel extends Model
 
             if ($tenantId !== null) {
                 $builder->where($this->table . '.tenant_id', $tenantId);
+            } else {
+                $builder->where('1 = 0', null, false);
             }
         }
 
