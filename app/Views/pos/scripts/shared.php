@@ -82,10 +82,35 @@ function handleTableSearch(event, key) {
     }, 400);
 }
 
+function canImport(key) {
+    return ['products', 'companies', 'customers', 'bank_accounts'].includes(key);
+}
+
 function renderTableControls(key) {
     const term = searchState[key] || '';
     return `
-        <div class="d-flex justify-content-end align-items-center mb-2">
+        <div class="d-flex justify-content-end align-items-center mb-2 gap-2">
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-file-export me-1"></i> Export
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'csv')"><i class="fa fa-file-csv me-2"></i>CSV</button></li>
+                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xls')"><i class="fa fa-file-excel me-2"></i>XLS</button></li>
+                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xlsx')"><i class="fa fa-file-excel me-2"></i>XLSX</button></li>
+                </ul>
+            </div>
+            ${canImport(key) ? `
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-file-import me-1"></i> Import
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><button class="dropdown-item" type="button" onclick="importTableData('${key}')"><i class="fa fa-file-import me-2"></i>Choose File</button></li>
+                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="downloadImportTemplate('${key}')"><i class="fa fa-download me-2"></i>Download Template</a></li>
+                </ul>
+            </div>
+            ` : ''}
             <div class="input-group input-group-sm" style="width: auto;">
                 <span class="input-group-text">Search:</span>
                 <input type="text" id="search_${key}" class="form-control" placeholder="..." autocomplete="off" value="${term.replace(/"/g, '&quot;')}" oninput="handleTableSearch(event, '${key}')">
@@ -624,4 +649,221 @@ async function fetchAll() {
     state.customers = customers;
     state.bankAccounts = bankAccounts;
     state.transactions = []; // Deprecated: Transactions are now server-side paginated
+}
+
+// --- Import / Export ---
+async function exportTableData(key, format) {
+    let url = '';
+    let data = [];
+    let headers = [];
+    let rows = [];
+
+    const qs = encodeURIComponent(searchState[key] || '');
+    const sortBy = sortState[key] ? sortState[key].column : 'id';
+    const sortDir = sortState[key] ? sortState[key].direction : 'DESC';
+    
+    let endpoint = '';
+    if (key === 'products') endpoint = '/products';
+    else if (key === 'companies') endpoint = '/companies';
+    else if (key === 'customers') endpoint = '/customers';
+    else if (key === 'bank_accounts') endpoint = '/bank-accounts';
+    else if (key === 'transactions') endpoint = '/transactions';
+    else if (key === 'sale_list' || key === 'sales') endpoint = '/transactions?type=sale';
+    else if (key === 'purchase_list' || key === 'purchases') endpoint = '/transactions?type=advance_purchase';
+    else if (key === 'pending_payments') endpoint = '/transactions?type=sale&remaining_only=1';
+    else if (key === 'pending_purchases') endpoint = '/transactions?type=advance_purchase&remaining_only=1';
+    else if (key === 'purchase_receipts') endpoint = '/transactions?type=advance_payment';
+
+    if (endpoint) {
+        const separator = endpoint.includes('?') ? '&' : '?';
+        const fullUrl = `${apiUrl}${endpoint}${separator}paginate=1&page=1&perPage=1000000&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}`;
+        
+        posToast('Exporting data, please wait...', 'info');
+        try {
+            const resp = await fetch(fullUrl, { headers: { 'Accept': 'application/json' } });
+            const result = await resp.json();
+            data = result.data || [];
+        } catch (e) {
+            posToast('Export failed: ' + e.message, 'error');
+            return;
+        }
+    } else {
+        if (key === 'report_sales' && currentReportData && currentReportData.salesRows) {
+            data = currentReportData.salesRows;
+        } else if (key === 'report_purchases' && currentReportData && currentReportData.purchaseRows) {
+            data = currentReportData.purchaseRows;
+        } else {
+            posToast('Export not supported for this table.', 'error');
+            return;
+        }
+    }
+
+    if (!data.length) {
+        posToast('No data to export.', 'warning');
+        return;
+    }
+
+    if (key === 'products') {
+        headers = ['ID', 'Barcode', 'Name', 'Category', 'Stock', 'Sale Rate'];
+        rows = data.map(r => [r.id, r.barcode, r.name, r.category, r.stock, r.sale_rate]);
+    } else if (key === 'companies') {
+        headers = ['ID', 'Name', 'Contact', 'Address', 'Total Purchases', 'Total Paid', 'Balance'];
+        rows = data.map(r => [r.id, r.name, r.contact, r.address, r.total_purchases, r.total_paid, r.balance]);
+    } else if (key === 'customers') {
+        headers = ['ID', 'Name', 'Mobile', 'Total Purchases', 'Total Paid', 'Balance'];
+        rows = data.map(r => [r.id, r.name, r.mobile, r.total_purchases, r.total_paid, r.balance]);
+    } else if (key === 'bank_accounts') {
+        headers = ['ID', 'Name', 'Type', 'Account Number', 'Balance'];
+        rows = data.map(r => [r.id, r.name, r.type, r.account_number, r.balance]);
+    } else if (['transactions', 'sale_list', 'sales', 'purchase_list', 'purchases', 'pending_payments', 'pending_purchases', 'purchase_receipts'].includes(key)) {
+        headers = ['ID', 'Date', 'Type', 'Party', 'Total', 'Paid', 'Remaining'];
+        rows = data.map(r => [r.id, formatSiteDate(r.date), r.type, r.customer_name || r.company_name || 'N/A', r.total, r.paid, r.remaining]);
+    } else if (key === 'report_sales' || key === 'report_purchases') {
+        headers = ['Date', 'Txn #', 'Party', 'Items', 'Total', 'Paid', 'Remaining'];
+        rows = data.map(r => [r.date, r.count, r.parties.join(' | '), getItemNames(r.items), r.total, r.paid, r.remaining]);
+    } else {
+        headers = Object.keys(data[0]);
+        rows = data.map(r => Object.values(r));
+    }
+
+    const exportData = [headers, ...rows];
+
+    if (format === 'csv') {
+        const ws = XLSX.utils.aoa_to_sheet(exportData);
+        const csv = XLSX.utils.sheet_to_csv(ws);
+        downloadTextFile(`${key}_export.csv`, csv, 'text/csv;charset=utf-8');
+    } else if (format === 'xls' || format === 'xlsx') {
+        const ws = XLSX.utils.aoa_to_sheet(exportData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+        XLSX.writeFile(wb, `${key}_export.${format}`);
+    }
+}
+
+let currentImportKey = null;
+
+function importTableData(key) {
+    currentImportKey = key;
+    let fileInput = document.getElementById('tableImportFile');
+    if (!fileInput) {
+        fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.id = 'tableImportFile';
+        fileInput.style.display = 'none';
+        fileInput.accept = '.csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel';
+        fileInput.onchange = handleTableImportFile;
+        document.body.appendChild(fileInput);
+    }
+    fileInput.value = '';
+    fileInput.click();
+}
+
+async function handleTableImportFile(event) {
+    const file = event.target.files[0];
+    if (!file || !currentImportKey) return;
+
+    posToast('Reading file, please wait...', 'info');
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const firstSheet = workbook.SheetNames[0];
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
+            
+            if (!rows.length) {
+                posToast('No data found in file.', 'warning');
+                return;
+            }
+            
+            posToast(`Importing ${rows.length} rows...`, 'info');
+            let successCount = 0;
+            let endpoint = '';
+            if (currentImportKey === 'products') endpoint = '/products';
+            else if (currentImportKey === 'companies') endpoint = '/companies';
+            else if (currentImportKey === 'customers') endpoint = '/customers';
+            else if (currentImportKey === 'bank_accounts') endpoint = '/bank-accounts';
+            
+            for (const row of rows) {
+                let payload = {};
+                if (currentImportKey === 'products') {
+                    payload = {
+                        name: row['Name'] || '',
+                        barcode: row['Barcode'] || '',
+                        category: row['Category'] || '',
+                        unit: row['Unit'] || 'pcs',
+                        stock: parseAmount(row['Stock']),
+                        cost_rate: parseAmount(row['Cost Rate']),
+                        sale_rate: parseAmount(row['Sale Rate'])
+                    };
+                } else if (currentImportKey === 'companies') {
+                    payload = {
+                        name: row['Name'] || '',
+                        contact: row['Contact'] || '',
+                        address: row['Address'] || '',
+                        opening_total: parseAmount(row['Opening Total']),
+                        opening_paid: parseAmount(row['Opening Paid'])
+                    };
+                } else if (currentImportKey === 'customers') {
+                    payload = {
+                        name: row['Name'] || '',
+                        mobile: row['Mobile'] || '',
+                        opening_total: parseAmount(row['Opening Total']),
+                        opening_paid: parseAmount(row['Opening Paid'])
+                    };
+                } else if (currentImportKey === 'bank_accounts') {
+                    payload = {
+                        name: row['Name'] || '',
+                        type: row['Type'] || 'bank',
+                        account_number: row['Account Number'] || '',
+                        balance: parseAmount(row['Balance'])
+                    };
+                }
+                
+                if (payload.name) {
+                    if (currentImportKey === 'products') {
+                        const formData = new FormData();
+                        Object.keys(payload).forEach(k => formData.set(k, payload[k]));
+                        await fetch(apiUrl + endpoint, { method: 'POST', body: formData });
+                    } else {
+                        await fetch(apiUrl + endpoint, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                    }
+                    successCount++;
+                }
+            }
+            
+            posToast(`Successfully imported ${successCount} items!`, 'success');
+            await fetchAll();
+            renderCurrentPanel(true);
+            
+        } catch (err) {
+            posToast('Error processing file: ' + err.message, 'error');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function downloadImportTemplate(key) {
+    let headers = [];
+    if (key === 'products') {
+        headers = ['Name', 'Barcode', 'Category', 'Unit', 'Stock', 'Cost Rate', 'Sale Rate'];
+    } else if (key === 'companies') {
+        headers = ['Name', 'Contact', 'Address', 'Opening Total', 'Opening Paid'];
+    } else if (key === 'customers') {
+        headers = ['Name', 'Mobile', 'Opening Total', 'Opening Paid'];
+    } else if (key === 'bank_accounts') {
+        headers = ['Name', 'Type', 'Account Number', 'Balance'];
+    }
+    
+    if (headers.length) {
+        const ws = XLSX.utils.aoa_to_sheet([headers]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Template");
+        XLSX.writeFile(wb, `${key}_template.xlsx`);
+    }
 }
