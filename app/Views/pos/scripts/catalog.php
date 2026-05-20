@@ -1,5 +1,5 @@
 async function renderDashboard() {
-    const resp = await fetch(`${apiUrl}/dashboardSummary`);
+    const resp = await fetch(`${apiUrl}/dashboardSummary?t=${Date.now()}`);
     const summary = await resp.json();
     const lowStockProducts = summary.low_stock || [];
     const topSellingProducts = summary.top_sales || [];

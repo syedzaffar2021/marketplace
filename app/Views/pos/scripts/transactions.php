@@ -6,7 +6,7 @@ async function renderTransactions() {
         <table id="transactionsTable" class="table table-sm">
             <thead><tr><th style="cursor:pointer" onclick="handleSort('transactions', 'date')">Date ${getSortIcon('transactions', 'date')}</th><th>Customer/Supplier</th><th style="cursor:pointer" onclick="handleSort('transactions', 'type')">Type ${getSortIcon('transactions', 'type')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('transactions', 'quantity')">Qty ${getSortIcon('transactions', 'quantity')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'total')">Total ${getSortIcon('transactions', 'total')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'paid')">Paid ${getSortIcon('transactions', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('transactions', 'remaining')">Remaining ${getSortIcon('transactions', 'remaining')}</th><th>Action</th></tr></thead>
             <tbody>${result.data.map(tx => {
-                const isSale = tx.type === 'sale';
+                const isSale = ['sale', 'payment_received'].includes(tx.type);
                 const party = isSale ? (tx.customer_name || 'Walk-in') : (tx.company_name || 'N/A');
                 const deliveryInfo = tx.pre_booking ? `<small class="text-info">Booking: ${tx.delivery_date || 'N/A'}</small>` : '';
                 const deleteBtn = (isSale ? can('pos.sale.delete') : can('pos.purchase.delete')) 

@@ -39,7 +39,7 @@ class CreatePosTables extends Migration
         $this->forge->addField([
             'id' => [ 'type' => 'INT', 'unsigned' => true, 'auto_increment' => true ],
             'name' => [ 'type' => 'VARCHAR', 'constraint' => '255' ],
-            'mobile' => [ 'type' => 'VARCHAR', 'constraint' => '50' ],
+            'mobile' => [ 'type' => 'VARCHAR', 'constraint' => '50', 'null' => true ],
             'total_purchases' => [ 'type' => 'DECIMAL', 'constraint' => '14,2', 'default' => 0 ],
             'total_paid' => [ 'type' => 'DECIMAL', 'constraint' => '14,2', 'default' => 0 ],
             'balance' => [ 'type' => 'DECIMAL', 'constraint' => '14,2', 'default' => 0 ],

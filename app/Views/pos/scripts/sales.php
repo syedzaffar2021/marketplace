@@ -780,6 +780,8 @@ async function saveSale() {
         total: parseAmount(document.getElementById('saleTotal').value),
         paid: parseAmount(document.getElementById('saleReceived').value),
         remaining: parseAmount(document.getElementById('saleRemaining').value),
+        payment_method: document.getElementById('salePaymentMethod')?.value || 'cash',
+        bank_account_id: document.getElementById('saleBankAccount')?.value || null,
         pre_booking: document.getElementById('salePreBooking').checked ? 1 : 0,
         delivery_date: document.getElementById('salePreBooking').checked ? document.getElementById('saleDeliveryDate').value : null
     };
