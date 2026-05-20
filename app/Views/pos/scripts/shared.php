@@ -515,40 +515,32 @@ function getReportRowParty(tx, type) {
 }
 
 function buildGroupedRows(transactions, type) {
-    const grouped = new Map();
-
-    transactions.forEach(tx => {
-        const key = toDateKey(tx.date) || 'unknown';
-        const current = grouped.get(key) || {
-            date: key,
-            count: 0,
-            total: 0,
-            paid: 0,
-            remaining: 0,
-            items: [],
-            parties: []
-        };
-
-        current.count += 1;
-        current.total += parseAmount(tx.total);
-        current.paid += parseAmount(tx.paid);
-        current.remaining += parseAmount(tx.remaining);
-        current.items.push(...getTransactionItems(tx));
-
+    return transactions.map(tx => {
         const party = getReportRowParty(tx, type);
-        if (party && !current.parties.includes(party)) {
-            current.parties.push(party);
+        return {
+            _rawDate: tx.date || '',
+            date: tx.date ? formatSiteDate(tx.date) : '',
+            count: tx.id || '-',
+            total: parseAmount(tx.total),
+            paid: parseAmount(tx.paid),
+            remaining: parseAmount(tx.remaining),
+            items: getTransactionItems(tx),
+            parties: party ? [party] : []
+        };
+    }).sort((a, b) => {
+        const dateA = a._rawDate;
+        const dateB = b._rawDate;
+        if (dateA !== dateB) {
+            return dateB.localeCompare(dateA);
         }
-
-        grouped.set(key, current);
+        return (b.count || 0) - (a.count || 0);
     });
-
-    return Array.from(grouped.values()).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function buildReportCsv(rows, title) {
+    const partyHeader = title === 'sales' ? 'Customer' : 'Supplier';
     const lines = [
-        [title, 'Date', 'Transactions', 'Parties', 'Items', 'Total', 'Paid', 'Remaining'].join(',')
+        [title, 'Date', 'Txn #', partyHeader, 'Items', 'Total', 'Paid', 'Remaining'].join(',')
     ];
 
     rows.forEach(row => {
@@ -601,7 +593,7 @@ const receiptDate = formatSiteDate(new Date());
     <body>
         ${renderReceiptBranding(title, receiptDate, [`Period: ${currentReportPeriod}`, `Printed: ${receiptDate}`])}
         <table>
-            <thead><tr><th>Date</th><th>Transactions</th><th>Parties</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+            <thead><tr><th>Date</th><th>Txn #</th><th>${type === 'sale' ? 'Customer' : 'Supplier'}</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
             <tbody>${rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('')}</tbody>
         </table>
     </body>

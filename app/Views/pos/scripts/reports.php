@@ -138,8 +138,16 @@ function renderReportArea() {
                         </div>
                         <p class="mb-2">Transactions: ${(data.sale || []).length} | Paid: Rs ${formatAmount(totalSalesPaid)} | Pending: Rs ${formatAmount(totalSalesPending)}</p>
                         <table class="table table-sm">
-                            <thead><tr><th>Date</th><th>Transactions</th><th>Customers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+                            <thead><tr><th>Date</th><th>Txn #</th><th>Customer</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${salesPage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No sales found for this period</td></tr>'}</tbody>
+                            <tfoot>
+                                <tr class="fw-bold bg-light">
+                                    <td colspan="4" class="text-end">Total</td>
+                                    <td>${formatAmount(totalSales)}</td>
+                                    <td>${formatAmount(totalSalesPaid)}</td>
+                                    <td>${formatAmount(totalSalesPending)}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                         ${buildPaginationHtml('report_sales', salesPage.pagination, salesPage.rows.length, 'rows')}
                     </div>
@@ -158,8 +166,16 @@ function renderReportArea() {
                         </div>
                         <p class="mb-2">Transactions: ${(data.purchase || []).length} | Paid: Rs ${formatAmount(totalPurchasesPaid)} | Pending: Rs ${formatAmount(totalPurchasesPending)}</p>
                         <table class="table table-sm">
-                            <thead><tr><th>Date</th><th>Transactions</th><th>Suppliers</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+                            <thead><tr><th>Date</th><th>Txn #</th><th>Supplier</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
                             <tbody>${purchasePage.rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('') || '<tr><td colspan="7">No purchases found for this period</td></tr>'}</tbody>
+                            <tfoot>
+                                <tr class="fw-bold bg-light">
+                                    <td colspan="4" class="text-end">Total</td>
+                                    <td>${formatAmount(totalPurchases)}</td>
+                                    <td>${formatAmount(totalPurchasesPaid)}</td>
+                                    <td>${formatAmount(totalPurchasesPending)}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                         ${buildPaginationHtml('report_purchases', purchasePage.pagination, purchasePage.rows.length, 'rows')}
                     </div>
@@ -248,7 +264,8 @@ function printReportSection(type) {
     } else {
         rows = type === 'sale' ? currentReportData.salesRows : currentReportData.purchaseRows;
         title = type === 'sale' ? 'Sales Report' : 'Purchase Report';
-        headers = '<tr><th>Date</th><th>Transactions</th><th>Parties</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr>';
+        const partyHeader = type === 'sale' ? 'Customer' : 'Supplier';
+        headers = `<tr><th>Date</th><th>Txn #</th><th>${partyHeader}</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr>`;
         rowMapper = row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`;
     }
 
