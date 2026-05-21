@@ -21,13 +21,86 @@ class PermissionService
         return in_array('group_permissions', $this->groupPermModel->db->listTables(), true);
     }
 
+    protected function getRuntimeMatrix(): array
+    {
+        $matrix = setting('AuthGroups.matrix');
+
+        return is_array($matrix) ? $matrix : ($this->authConfig->matrix ?? []);
+    }
+
+    protected function normalizePermissions(array $permissions): array
+    {
+        $permissions = array_filter(array_map(static fn ($permission) => strtolower(trim((string) $permission)), $permissions));
+
+        sort($permissions);
+
+        return array_values(array_unique($permissions));
+    }
+
+    protected function expandWildcards(array $permissions): array
+    {
+        $allPermissions = array_keys($this->getAllPermissions());
+        $expanded = [];
+
+        foreach ($permissions as $permission) {
+            if (str_ends_with($permission, '.*')) {
+                $prefix = substr($permission, 0, -1);
+                foreach ($allPermissions as $definedPermission) {
+                    if (str_starts_with($definedPermission, $prefix)) {
+                        $expanded[] = $definedPermission;
+                    }
+                }
+
+                continue;
+            }
+
+            $expanded[] = $permission;
+        }
+
+        return $this->normalizePermissions($expanded);
+    }
+
+    protected function hiddenStaticPermissions(string $group, array $selectedPermissions): array
+    {
+        $visible = array_keys($this->getAllPermissions());
+        $visibleLookup = array_flip($visible);
+        $staticPermissions = $this->authConfig->matrix[$group] ?? [];
+        $hidden = [];
+
+        foreach ($staticPermissions as $permission) {
+            if (isset($visibleLookup[$permission])) {
+                continue;
+            }
+
+            if (str_ends_with($permission, '.*')) {
+                $prefix = substr($permission, 0, -1);
+                $controlsVisiblePermissions = (bool) array_filter(
+                    $visible,
+                    static fn ($visiblePermission) => str_starts_with($visiblePermission, $prefix)
+                );
+
+                if ($controlsVisiblePermissions) {
+                    continue;
+                }
+            }
+
+            if (in_array($permission, $selectedPermissions, true)) {
+                continue;
+            }
+
+            $hidden[] = $permission;
+        }
+
+        return $hidden;
+    }
+
     /**
      * Get all groups with their combined (static + DB) permissions.
      */
     public function getAllGroupsWithPermissions(): array
     {
         $groups = $this->authConfig->groups;
-        $matrix = $this->authConfig->matrix ?? [];
+        $matrix = $this->getRuntimeMatrix();
         $hasTable = $this->hasGroupPermissionsTable();
 
         foreach ($groups as $alias => &$group) {
@@ -39,7 +112,7 @@ class PermissionService
                 $dbPerms
             )));
 
-            $group['permissions'] = $merged;
+            $group['permissions'] = $this->expandWildcards($merged);
         }
 
         return $groups;
@@ -68,11 +141,12 @@ class PermissionService
      */
     public function getGroupPermissions(string $group): array
     {
-        $base = $this->authConfig->matrix[$group] ?? [];
+        $matrix = $this->getRuntimeMatrix();
+        $base = $matrix[$group] ?? [];
         $db   = $this->hasGroupPermissionsTable() ? $this->groupPermModel->getByGroup($group) : null;
         $extra = $db['permissions'] ?? [];
 
-        return array_values(array_unique(array_merge($base, $extra)));
+        return $this->expandWildcards(array_merge($base, $extra));
     }
 
     /**
@@ -84,14 +158,30 @@ class PermissionService
             throw new \RuntimeException('The group_permissions table is missing. Please run the latest migrations first.');
         }
 
+        $permissions = $this->normalizePermissions($permissions);
+        $runtimePermissions = $this->normalizePermissions(array_merge(
+            $permissions,
+            $this->hiddenStaticPermissions($group, $permissions)
+        ));
+        $matrix = $this->getRuntimeMatrix();
+        $matrix[$group] = $runtimePermissions;
+
         $existing = $this->groupPermModel->getByGroup($group);
         $data = [
             'group_name'  => $group,
-            'permissions' => array_values(array_unique($permissions)),
+            'permissions' => $permissions,
         ];
 
-        return $existing
+        $saved = $existing
             ? $this->groupPermModel->update($existing['id'], $data)
             : $this->groupPermModel->insert($data) !== false;
+
+        if (! $saved) {
+            return false;
+        }
+
+        setting('AuthGroups.matrix', $matrix);
+
+        return true;
     }
 }

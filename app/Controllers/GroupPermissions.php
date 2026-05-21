@@ -70,8 +70,8 @@ class GroupPermissions extends BaseController
             ]);
         }
 
-        // Validate: all submitted perms must be defined in config
-        $allowed = array_keys($this->authConfig->permissions);
+        // Validate: all submitted perms must be defined in the same catalog shown by the editor
+        $allowed = array_keys($this->permService->getAllPermissions());
         $invalid = array_diff($permissions, $allowed);
         if (! empty($invalid)) {
             return $this->response->setJSON([
