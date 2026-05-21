@@ -158,6 +158,7 @@ class MenuService
         }
 
         $categories = $this->categoryModel
+            ->orderBy('position', 'ASC')
             ->orderBy('menu_category', 'ASC')
             ->findAll();
 

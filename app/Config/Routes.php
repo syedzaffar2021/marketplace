@@ -36,6 +36,7 @@ $routes->group('pos', $posRouteFilters, static function ($routes) {
     // NOTE: No session filter so API-like calls (such as direct curl) work instantly.
     // Keep this in development if you are testing with cookie auth or non-auth clients.
     $routes->get('/', 'Pos::index');
+    $routes->get('refresh-permissions', 'Pos::refreshPermissions');
     $routes->get('dashboardSummary', 'Pos\DashboardController::summary');
     $routes->get('products', 'Pos\ProductsController::index');
     $routes->post('products', 'Pos\ProductsController::index');

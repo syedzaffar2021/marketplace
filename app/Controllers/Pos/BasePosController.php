@@ -62,6 +62,25 @@ abstract class BasePosController extends BaseController
         return $perms;
     }
 
+    /**
+     * Public endpoint to fetch current user permissions (for AJAX refresh).
+     * Called periodically to detect permission changes.
+     */
+    public function refreshPermissions()
+    {
+        if (! auth()->loggedIn()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Not authenticated.',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'permissions' => $this->getUserPermissions(),
+        ]);
+    }
+
     protected function checkPermission(string $permission): void
     {
         $user = auth()->user();

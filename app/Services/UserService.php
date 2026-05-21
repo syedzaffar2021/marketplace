@@ -280,6 +280,10 @@ class UserService
                     implode(', ', $aliases)
                 )
             );
+            
+            // Clear menu cache so updated group permissions take effect immediately
+            service('menuService')->clearSidebarCache();
+            cache()->delete('sidebar_tree');
         }
 
         return $ok;
@@ -331,6 +335,10 @@ class UserService
                 implode(', ', $groups)
             )
         );
+        
+        // Clear menu cache so updated group permissions take effect immediately
+        service('menuService')->clearSidebarCache();
+        cache()->delete('sidebar_tree');
 
         return true;
     }

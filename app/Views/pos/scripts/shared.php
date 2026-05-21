@@ -4,11 +4,62 @@ const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'const
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
 const siteAddress = `<?= esc((string) (setting('Site.siteAddress') ?? '')) ?>`;
 const siteLogo = '<?= esc((string) ($siteLogo ?? (setting('Site.siteLogo') ?? ''))) ?>';
-const userPermissions = <?= json_encode($permissions ?? []) ?>;
+let userPermissions = <?= json_encode($permissions ?? []) ?>;
 
 function can(permission) {
     return userPermissions.includes(permission);
 }
+
+/**
+ * Refresh user permissions from server.
+ * Called periodically to detect permission changes (e.g., after admin grants permissions).
+ */
+async function refreshUserPermissions() {
+    try {
+        const response = await fetch('<?= site_url('pos/refresh-permissions') ?>', {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin'
+        });
+        
+        if (!response.ok) return;
+        
+        const data = await response.json();
+        if (data.success && Array.isArray(data.permissions)) {
+            const oldPerms = new Set(userPermissions);
+            const newPerms = new Set(data.permissions);
+            
+            // Check if permissions changed
+            if (oldPerms.size !== newPerms.size || 
+                [...oldPerms].some(p => !newPerms.has(p))) {
+                console.log('Permissions updated:', data.permissions);
+                userPermissions = data.permissions;
+                // Trigger UI refresh (could re-render buttons, etc.)
+                window.dispatchEvent(new Event('permissionsUpdated'));
+            }
+        }
+    } catch (e) {
+        // Silently fail - don't disrupt user experience
+    }
+}
+
+// Auto-refresh permissions every 30 seconds
+setInterval(refreshUserPermissions, 30000);
+
+// Also refresh immediately if page regains focus (user might have been on permissions page)
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        refreshUserPermissions();
+    }
+});
+
+// Re-render UI when permissions change (buttons, etc. will update)
+window.addEventListener('permissionsUpdated', async () => {
+    console.log('Permissions changed - refreshing UI');
+    // Re-render the current panel to show/hide buttons based on new permissions
+    await renderCurrentPanel(true);
+});
+
 let state = { products: [], companies: [], customers: [], bankAccounts: [], transactions: [] };
 let saleCart = [];
 let advanceCart = [];

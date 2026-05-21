@@ -77,6 +77,12 @@ class PermissionsGrant extends BaseCommand
                 : "⚠️  Failed to grant '{$permission}' (check DB).";
             CLI::write($msg, $result ? 'green' : 'yellow');
         }
+        
+        // Clear menu cache so updated permissions take effect immediately
+        if ($result) {
+            service('menuService')->clearSidebarCache();
+            cache()->delete('sidebar_tree');
+        }
 
         // --- Optional audit summary --------------------------------------------
         CLI::newLine();

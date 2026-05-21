@@ -106,6 +106,10 @@ class Permissions extends BaseController
                     $user->username ?? ('User #' . $userId)
                 )
             );
+            
+            // Clear menu cache so updated permissions take effect immediately
+            service('menuService')->clearSidebarCache();
+            cache()->delete('sidebar_tree');
         }
 
         return $this->response->setJSON([
