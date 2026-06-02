@@ -22,7 +22,8 @@ $routes->get('shop/(:segment)/img/(:segment)', 'Shop::image/$1/$2');
 //$routes->get('assets/(.*)', 'AssetController::serve/$1');
 
 $routes->group('dashboard', ['filter' => 'session'], static function ($routes) {
-    $routes->get('/', 'Dashboard::index', ['as' => 'dashboard.index']);
+    // $routes->get('/', 'Dashboard::index', ['as' => 'dashboard.index']);
+    $routes->get('/', 'Pos::index');
     $routes->get('widgets', 'Dashboard::widgets');
 });
 

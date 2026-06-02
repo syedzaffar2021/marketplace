@@ -77,7 +77,7 @@ class PettyCash extends BaseController
 
     public function store()
     {
-        if (! auth()->user()?->can('petty-cash.manage')) {
+        if (! auth()->user()?->can('petty-cash.create')) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'You do not have permission to add petty cash vouchers.',
