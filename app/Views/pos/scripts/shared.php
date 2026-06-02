@@ -495,6 +495,17 @@ function getItemQuantitySummary(items) {
     return items.map(item => `${formatAmount(item.quantity)} ${item.unit}`.trim()).join(', ');
 }
 
+function getItemHistorySummary(items) {
+    if (!items.length) {
+        return 'N/A';
+    }
+
+    return items.map(item => {
+        const unit = item.unit ? ` ${item.unit}` : '';
+        return `<div>${item.product_name} - Qty: ${formatAmount(item.quantity)}${unit}, Rate: ${formatAmount(item.rate)}</div>`;
+    }).join('');
+}
+
 function getItemsTableRows(items) {
     return items.map(item => `
         <tr>

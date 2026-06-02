@@ -998,7 +998,7 @@ async function showEntityHistory(type, id) {
             <tr>
                 <td>${formatSiteDate(tx.date)}</td>
                 <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
-                <td>${getItemNames(getTransactionItems(tx))}</td>
+                <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
                 <td>${formatAmount(tx.total)}</td>
                 <td>${formatAmount(tx.paid)}</td>
                 <td>${formatAmount(tx.remaining)}</td>
@@ -1054,7 +1054,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
         <tr>
             <td>${formatSiteDate(tx.date)}</td>
             <td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td>
-            <td>${getItemNames(getTransactionItems(tx))}</td>
+            <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
             <td>${formatAmount(tx.total)}</td>
             <td>${formatAmount(tx.paid)}</td>
             <td>${formatAmount(tx.remaining)}</td>
@@ -1181,4 +1181,3 @@ function printTransaction(id) {
         }, tx.date));
     }
 }
-
