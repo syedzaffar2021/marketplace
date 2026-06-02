@@ -558,8 +558,14 @@ function loadSaleProducts() {
     const select = document.getElementById('saleProduct');
     if (!select) return;
 
-    const products = state.products.filter(product => product.category === category);
-    select.innerHTML = products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}" data-barcode="${product.barcode || ''}">${product.name}</option>`).join('');
+    const products = state.products.filter(product => {
+        if (product.category !== category) return false;
+        return currentEditTxId || parseAmount(product.stock) > 0;
+    });
+
+    select.innerHTML = products.length
+        ? products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}" data-barcode="${product.barcode || ''}">${product.name} - stock: ${formatAmount(product.stock)}</option>`).join('')
+        : '<option value="">No in-stock products</option>';
     updateSaleProductDetails();
 }
 
@@ -586,6 +592,12 @@ function handleSaleBarcodeScan(event) {
     const product = getProductByBarcode(barcodeField?.value);
     if (!product) {
         posToast('No product found for this barcode.', 'error');
+        return;
+    }
+    if (!currentEditTxId && parseAmount(product.stock) <= 0) {
+        posToast('This product is out of stock.', 'error');
+        barcodeField.value = '';
+        barcodeField.focus();
         return;
     }
 
@@ -617,6 +629,10 @@ function addSaleItem() {
 
     if (!product || quantity <= 0 || rate <= 0) {
         posToast('Select a product and enter a valid quantity and rate.', 'error');
+        return;
+    }
+    if (!currentEditTxId && parseAmount(product.stock) <= 0) {
+        posToast('This product is out of stock.', 'error');
         return;
     }
 
