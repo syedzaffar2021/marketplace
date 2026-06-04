@@ -141,7 +141,7 @@ async function renderCompanies() {
                 ${renderTableControls('companies')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('companies', 'id')">ID ${getSortIcon('companies', 'id')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'name')">Name ${getSortIcon('companies', 'name')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'contact')">Contact ${getSortIcon('companies', 'contact')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_purchases')">Total Purchase ${getSortIcon('companies', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'total_paid')">Paid ${getSortIcon('companies', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('companies', 'balance')">Balance ${getSortIcon('companies', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.suppliers.create') ? `<button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> ${can('pos.suppliers.create') ? `<button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(7, 'fa-truck', 'No suppliers yet', can('pos.suppliers.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add supplier</button>' : '')}</tbody>
+                    <tbody>${result.data.map(company => `<tr><td>${company.id}</td><td>${company.name}</td><td>${company.contact}</td><td>${formatAmount(company.total_purchases)}</td><td>${formatAmount(company.total_paid)}</td><td>${formatAmount(company.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.suppliers.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadCompany(${company.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('supplier', ${company.id})"><i class="fa-solid fa-list text-white"></i> History</button> ${can('pos.suppliers.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteCompany(${company.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(7, 'fa-truck', 'No suppliers yet', can('pos.suppliers.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openCompanyForm()"><i class="fa fa-plus"></i> Add supplier</button>' : '')}</tbody>
                 </table>
                 ${buildPaginationHtml('companies', result.pagination, result.data.length, 'suppliers')}
         </div>
@@ -191,7 +191,7 @@ async function renderCustomers() {
                 ${renderTableControls('customers')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('customers', 'name')">Name ${getSortIcon('customers', 'name')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'mobile')">Mobile ${getSortIcon('customers', 'mobile')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_purchases')">Total ${getSortIcon('customers', 'total_purchases')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'total_paid')">Paid ${getSortIcon('customers', 'total_paid')}</th><th style="cursor:pointer" onclick="handleSort('customers', 'balance')">Balance ${getSortIcon('customers', 'balance')}</th><th>Action</th></tr></thead>
-                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.customers.create') ? `<button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}', ${customer.opening_total || 0}, ${customer.opening_paid || 0})"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> ${can('pos.customers.create') ? `<button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(6, 'fa-users', 'No customers yet', can('pos.customers.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add customer</button>' : '')}</tbody>
+                    <tbody>${result.data.map(customer => `<tr><td>${customer.name}</td><td>${customer.mobile}</td><td>${formatAmount(customer.total_purchases)}</td><td>${formatAmount(customer.total_paid)}</td><td>${formatAmount(customer.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.customers.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadCustomer(${customer.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} <button class="btn btn-info btn-sm" onclick="showEntityHistory('customer', ${customer.id})"><i class="fa-solid fa-list text-white"></i> History</button> <button class="btn btn-success btn-sm" onclick="sendCustomerHistoryWhatsapp(${customer.id}, '${customer.name}', '${customer.mobile}', ${customer.opening_total || 0}, ${customer.opening_paid || 0})"><i class="fa-brands fa-whatsapp text-white"></i>WhatsApp</button> ${can('pos.customers.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteCustomer(${customer.id})"><i class="fa-solid fa-trash text-white"></i> Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(6, 'fa-users', 'No customers yet', can('pos.customers.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openCustomerForm()"><i class="fa fa-plus"></i> Add customer</button>' : '')}</tbody>
                 </table>
                 ${buildPaginationHtml('customers', result.pagination, result.data.length, 'customers')}
         </div>
@@ -380,11 +380,16 @@ async function saveCustomer(event) {
         opening_paid: parseAmount(document.getElementById('custOpeningPaid').value)
     };
 
-    await fetch(apiUrl + '/customers', {
+    const response = await fetch(apiUrl + '/customers', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to save customer.', 'error');
+        return;
+    }
 
     currentEditCustomerId = null;
     hidePosModal('customerModal');
@@ -409,7 +414,15 @@ function loadCustomer(id) {
 
 async function deleteCustomer(id) {
     if (!(await posConfirm('Delete this customer?'))) return;
-    await fetch(apiUrl + '/customers/delete/' + id, { method: 'POST' });
+    const response = await fetch(apiUrl + '/customers/delete/' + id, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to delete customer.', 'error');
+        return;
+    }
     await loadData();
     renderCustomers();
 }
@@ -532,11 +545,16 @@ async function saveCompany(event) {
         opening_paid: parseAmount(document.getElementById('companyOpeningPaid').value)
     };
 
-    await fetch(apiUrl + '/companies', {
+    const response = await fetch(apiUrl + '/companies', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to save supplier.', 'error');
+        return;
+    }
 
     currentEditCompanyId = null;
     hidePosModal('companyModal');
@@ -567,7 +585,15 @@ function resetCompanyForm() {
 
 async function deleteCompany(id) {
     if (!(await posConfirm('Delete this supplier?'))) return;
-    await fetch(apiUrl + '/companies/delete/' + id, { method: 'POST' });
+    const response = await fetch(apiUrl + '/companies/delete/' + id, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to delete supplier.', 'error');
+        return;
+    }
     await loadData();
     renderCompanies();
 }

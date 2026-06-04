@@ -110,6 +110,8 @@ class TransactionsController extends BasePosController
 
     public function complete($id)
     {
+        $this->checkPermission('pos.sale.edit');
+
         $transaction = $this->transactionModel->find($id);
         if (! $transaction) {
             return $this->response->setJSON(['success' => false, 'message' => 'Transaction not found.'], 404);

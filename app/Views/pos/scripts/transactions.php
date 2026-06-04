@@ -55,7 +55,7 @@ async function renderSalesList() {
                     const status = tx.delivery_status || 'pending';
                     const statusBadge = status === 'completed' ? '<span class="badge bg-success">Completed</span>' : '<span class="badge bg-warning text-dark">Pending</span>';
                     deliveryBadge = `${statusBadge}<br><small>${tx.delivery_date || 'N/A'}</small>`;
-                    if (status === 'pending' && can('pos.sale.create')) {
+                    if (status === 'pending' && can('pos.sale.edit')) {
                         completeBtn = `<button class="btn btn-primary btn-sm" onclick="completePreBooking(${tx.id})"><i class="fa-solid fa-check"></i>Complete</button> `;
                     }
                 }
@@ -79,14 +79,17 @@ function togglePreBookingFilter(tableId) {
 
 async function completePreBooking(txId) {
     if (!(await posConfirm('Mark this pre-booking as complete?'))) return;
-    const resp = await fetch(apiUrl + '/transactions/complete/' + txId, { method: 'POST' });
-    const result = await resp.json();
-    if (result.success) {
-        await loadData();
-        renderSalesList();
-    } else {
+    const resp = await fetch(apiUrl + '/transactions/complete/' + txId, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await resp.json().catch(() => ({}));
+    if (!resp.ok || result.success === false) {
         posToast('Error: ' + (result.message || 'Failed to complete pre-booking'), 'error');
+        return;
     }
+    await loadData();
+    renderSalesList();
 }
 
 async function editTransaction(id, type) {
@@ -348,9 +351,9 @@ async function savePaymentReceipt() {
         return;
     }
 
-    await fetch(apiUrl + '/transactions', {
+    const response = await fetch(apiUrl + '/transactions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
             type: 'payment_received',
             transaction_id: txId,
@@ -359,6 +362,11 @@ async function savePaymentReceipt() {
             bank_account_id: bankAccountId || null
         })
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to record payment.', 'error');
+        return;
+    }
 
     const items = getTransactionItems(tx);
     const newRemaining = parseAmount(tx.remaining) - amount;
@@ -399,9 +407,9 @@ async function savePurchasePaymentReceipt() {
         return;
     }
 
-    await fetch(apiUrl + '/transactions', {
+    const response = await fetch(apiUrl + '/transactions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
             type: 'advance_payment',
             transaction_id: txId,
@@ -410,6 +418,11 @@ async function savePurchasePaymentReceipt() {
             bank_account_id: bankAccountId || null
         })
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to record payment.', 'error');
+        return;
+    }
 
     const items = getTransactionItems(tx);
     const newRemaining = parseAmount(tx.remaining) - amount;
@@ -492,7 +505,15 @@ const receiptDate = formatSiteDate(date ? date : new Date());
 
 async function deleteTransaction(id, panel = 'transactions') {
     if (!(await posConfirm('Delete this record? This cannot be undone.'))) return;
-    await fetch(apiUrl + '/transactions/delete/' + id, { method: 'POST' });
+    const response = await fetch(apiUrl + '/transactions/delete/' + id, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to delete transaction.', 'error');
+        return;
+    }
     await loadData();
 
     if (panel === 'purchase') {

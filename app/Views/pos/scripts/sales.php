@@ -808,7 +808,7 @@ async function saveSale() {
 
     const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
     });
     const result = await res.json().catch(() => ({}));
@@ -863,7 +863,7 @@ async function saveAdvancePurchase() {
 
     const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
     });
     const result = await res.json().catch(() => ({}));

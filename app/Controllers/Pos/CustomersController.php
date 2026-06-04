@@ -12,8 +12,11 @@ class CustomersController extends BasePosController
         }
 
         if ($this->request->getMethod() === 'POST') {
-            $this->checkPermission('pos.customers.manage');
             $post = $this->getJsonOrPost();
+            $isUpdate = ! empty($post['id']);
+
+            $this->checkPermission($isUpdate ? 'pos.customers.edit' : 'pos.customers.create');
+
             $data = [
                 'name' => $post['name'] ?? null,
                 'mobile' => $post['mobile'] ?? null,
@@ -21,7 +24,7 @@ class CustomersController extends BasePosController
                 'opening_paid' => $post['opening_paid'] ?? 0,
             ];
 
-            if (! empty($post['id'])) {
+            if ($isUpdate) {
                 $this->customerModel->update($post['id'], $data);
                 $this->logActivity('customer_updated', sprintf('Customer "%s" was updated', (string) ($data['name'] ?? ('Customer #' . $post['id']))));
 
@@ -59,7 +62,7 @@ class CustomersController extends BasePosController
 
     public function delete($id)
     {
-        $this->checkPermission('pos.customers.manage');
+        $this->checkPermission('pos.customers.delete');
         $customer = $this->customerModel->find($id);
         $this->customerModel->delete($id);
         $this->logActivity('customer_deleted', sprintf('Customer "%s" was deleted', (string) ($customer['name'] ?? ('Customer #' . $id))));

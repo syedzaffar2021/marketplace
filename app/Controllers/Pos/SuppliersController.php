@@ -12,8 +12,11 @@ class SuppliersController extends BasePosController
         }
 
         if ($this->request->getMethod() === 'POST') {
-            $this->checkPermission('pos.suppliers.manage');
             $post = $this->getJsonOrPost();
+            $isUpdate = ! empty($post['id']);
+
+            $this->checkPermission($isUpdate ? 'pos.suppliers.edit' : 'pos.suppliers.create');
+
             $data = [
                 'name' => $post['name'] ?? null,
                 'contact' => $post['contact'] ?? null,
@@ -22,7 +25,7 @@ class SuppliersController extends BasePosController
                 'opening_paid' => $post['opening_paid'] ?? 0,
             ];
 
-            if (! empty($post['id'])) {
+            if ($isUpdate) {
                 $this->companyModel->update($post['id'], $data);
                 $this->logActivity('supplier_updated', sprintf('Supplier "%s" was updated', (string) ($data['name'] ?? ('Supplier #' . $post['id']))));
 
@@ -60,7 +63,7 @@ class SuppliersController extends BasePosController
 
     public function delete($id)
     {
-        $this->checkPermission('pos.suppliers.manage');
+        $this->checkPermission('pos.suppliers.delete');
         $company = $this->companyModel->find($id);
         $this->companyModel->delete($id);
         $this->logActivity('supplier_deleted', sprintf('Supplier "%s" was deleted', (string) ($company['name'] ?? ('Supplier #' . $id))));
