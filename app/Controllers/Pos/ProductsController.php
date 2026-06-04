@@ -14,8 +14,11 @@ class ProductsController extends BasePosController
         }
 
         if ($this->request->getMethod() === 'POST') {
-            $this->checkPermission('pos.products.manage');
             $post = $this->getJsonOrPost();
+            $isUpdate = ! empty($post['id']);
+
+            $this->checkPermission($isUpdate ? 'pos.products.edit' : 'pos.products.create');
+
             $currentProduct = ! empty($post['id']) ? $this->productModel->find($post['id']) : null;
             $imagePath = $this->uploadProductImage($currentProduct);
 
@@ -36,7 +39,7 @@ class ProductsController extends BasePosController
                 $data['show_on_storefront'] = 0;
             }
 
-            if (! empty($post['id'])) {
+            if ($isUpdate) {
                 $this->productModel->update($post['id'], $data);
                 $this->logActivity('product_updated', sprintf('Product "%s" was updated', (string) ($data['name'] ?? ('Product #' . $post['id']))));
             } else {
@@ -68,7 +71,7 @@ class ProductsController extends BasePosController
 
     public function delete($id)
     {
-        $this->checkPermission('pos.products.manage');
+        $this->checkPermission('pos.products.delete');
         $product = $this->productModel->find($id);
         $this->productModel->delete($id);
         $this->logActivity('product_deleted', sprintf('Product "%s" was deleted', (string) ($product['name'] ?? ('Product #' . $id))));

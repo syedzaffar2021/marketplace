@@ -89,7 +89,7 @@ async function renderProducts() {
                 ${renderTableControls('products')}
                 <table class="table table-sm">
                     <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Public shop</th><th>Actions</th></tr></thead>
-                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${parseInt(product.show_on_storefront, 10) ? '<span class="badge bg-success">Listed</span>' : '<span class="text-muted">—</span>'}</td><td class="pos-table-actions text-nowrap">${can('pos.products.create') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(showBarcodeImage ? 9 : 7, 'fa-box-open', 'No products yet', can('pos.products.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add product</button>' : '')}</tbody>
+                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${parseInt(product.show_on_storefront, 10) ? '<span class="badge bg-success">Listed</span>' : '<span class="text-muted">—</span>'}</td><td class="pos-table-actions text-nowrap">${can('pos.products.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} ${can('pos.products.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(showBarcodeImage ? 9 : 7, 'fa-box-open', 'No products yet', can('pos.products.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add product</button>' : '')}</tbody>
                 </table>
                 ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
         </div>
@@ -437,10 +437,16 @@ async function saveProduct(event) {
         formData.set('existing_image', existing.image);
     }
 
-    await fetch(apiUrl + '/products', {
+    const response = await fetch(apiUrl + '/products', {
         method: 'POST',
+        headers: { 'Accept': 'application/json' },
         body: formData
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to save product.', 'error');
+        return;
+    }
 
     currentEditProductId = null;
     hidePosModal('productModal');
@@ -501,7 +507,15 @@ function previewProductImage(event) {
 
 async function deleteProduct(id) {
     if (!(await posConfirm('Delete this product?'))) return;
-    await fetch(apiUrl + '/products/delete/' + id, { method: 'POST' });
+    const response = await fetch(apiUrl + '/products/delete/' + id, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to delete product.', 'error');
+        return;
+    }
     await loadData();
     renderProducts();
 }
