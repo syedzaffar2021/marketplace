@@ -22,8 +22,11 @@ class BankAccountsController extends BasePosController
         }
 
         if ($this->request->getMethod() === 'POST') {
-            $this->checkPermission('pos.bank-accounts.manage');
             $post = $this->getJsonOrPost();
+            $isUpdate = ! empty($post['id']);
+
+            $this->checkPermission($isUpdate ? 'pos.bank-accounts.edit' : 'pos.bank-accounts.create');
+
             $data = [
                 'name' => $post['name'] ?? null,
                 'type' => $post['type'] ?? 'bank',
@@ -31,7 +34,7 @@ class BankAccountsController extends BasePosController
                 'balance' => (float) ($post['balance'] ?? 0),
             ];
 
-            if (! empty($post['id'])) {
+            if ($isUpdate) {
                 $this->bankAccountModel->update($post['id'], $data);
                 $this->logActivity('bank_account_updated', sprintf('Bank account "%s" was updated', (string) ($data['name'] ?? ('Account #' . $post['id']))));
                 return $this->response->setJSON(['success' => true]);
@@ -63,7 +66,7 @@ class BankAccountsController extends BasePosController
 
     public function delete($id)
     {
-        $this->checkPermission('pos.bank-accounts.manage');
+        $this->checkPermission('pos.bank-accounts.delete');
         $account = $this->bankAccountModel->find($id);
         $this->bankAccountModel->delete($id);
         $this->logActivity('bank_account_deleted', sprintf('Bank account "%s" was deleted', (string) ($account['name'] ?? ('Account #' . $id))));

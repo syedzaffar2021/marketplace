@@ -241,7 +241,7 @@ async function renderBankAccounts() {
             ${renderTableControls('bank_accounts')}
             <table class="table table-sm">
                 <thead><tr><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'name')">Name ${getSortIcon('bank_accounts', 'name')}</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'type')">Type ${getSortIcon('bank_accounts', 'type')}</th><th>Account No</th><th style="cursor:pointer" onclick="handleSort('bank_accounts', 'balance')">Balance ${getSortIcon('bank_accounts', 'balance')}</th><th>Action</th></tr></thead>
-                <tbody>${result.data.map(account => `<tr><td>${account.name}</td><td>${account.type}</td><td>${account.account_number || 'N/A'}</td><td>${formatAmount(account.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.bank-accounts.create') ? `<button class="btn btn-primary btn-sm" onclick="loadBankAccount(${account.id})"><i class="fas fa-edit"></i>Edit</button> <button class="btn btn-primary btn-sm" onclick="deleteBankAccount(${account.id})"><i class="fa-solid fa-trash text-white"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(5, 'fa-building-columns', 'No bank accounts yet', can('pos.bank-accounts.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add account</button>' : '')}</tbody>
+                <tbody>${result.data.map(account => `<tr><td>${account.name}</td><td>${account.type}</td><td>${account.account_number || 'N/A'}</td><td>${formatAmount(account.balance)}</td><td class="pos-table-actions text-nowrap">${can('pos.bank-accounts.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadBankAccount(${account.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} ${can('pos.bank-accounts.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteBankAccount(${account.id})"><i class="fa-solid fa-trash text-white"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(5, 'fa-building-columns', 'No bank accounts yet', can('pos.bank-accounts.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openBankAccountForm()"><i class="fa fa-plus"></i> Add account</button>' : '')}</tbody>
             </table>
             ${buildPaginationHtml('bank_accounts', result.pagination, result.data.length, 'accounts')}
         </div>
@@ -352,11 +352,16 @@ async function saveBankAccount(event) {
         balance: parseAmount(document.getElementById('bankAccountBalance').value),
     };
 
-    await fetch(apiUrl + '/bank-accounts', {
+    const response = await fetch(apiUrl + '/bank-accounts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload)
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to save bank account.', 'error');
+        return;
+    }
 
     hidePosModal('bankAccountModal');
     await loadData();
@@ -365,7 +370,15 @@ async function saveBankAccount(event) {
 
 async function deleteBankAccount(id) {
     if (!(await posConfirm('Delete this bank account?'))) return;
-    await fetch(apiUrl + '/bank-accounts/delete/' + id, { method: 'POST' });
+    const response = await fetch(apiUrl + '/bank-accounts/delete/' + id, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to delete bank account.', 'error');
+        return;
+    }
     await loadData();
     renderBankAccounts();
 }
