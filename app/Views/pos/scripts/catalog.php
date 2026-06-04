@@ -449,7 +449,7 @@ async function saveProduct(event) {
     formData.set('category', document.getElementById('productCategory').value);
     formData.set('unit', document.getElementById('productUnit').value);
     formData.set('stock', document.getElementById('productStock').value);
-    formData.set('cost_rate', document.getElementById('productCost').value);
+    formData.set('cost_rate', document.getElementById('productCost').value || '0');
     formData.set('sale_rate', document.getElementById('productSale').value);
     formData.set('show_on_storefront', document.getElementById('productShowStorefront')?.checked ? '1' : '0');
 

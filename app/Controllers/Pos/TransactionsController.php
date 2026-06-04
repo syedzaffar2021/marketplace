@@ -282,6 +282,7 @@ class TransactionsController extends BasePosController
             $reversalType = in_array($tx['type'], ['sale', 'payment_received'], true) ? 'debit' : 'credit';
             $this->pettyCashModel->insert([
                 'tenant_id' => $this->tenantId(),
+                'voucher_no' => $this->makePettyCashVoucherNo('PC-REV'),
                 'transaction_date' => date('Y-m-d H:i:s'),
                 'description' => "Reversal of {$tx['type']} #{$tx['id']}",
                 'type' => $reversalType,
@@ -459,7 +460,7 @@ class TransactionsController extends BasePosController
 
             $this->pettyCashModel->insert([
                 'tenant_id' => $this->tenantId(),
-                'voucher_no' => null,
+                'voucher_no' => $this->makePettyCashVoucherNo('PC-POS'),
                 'transaction_date' => date('Y-m-d H:i:s'),
                 'description' => $description,
                 'type' => $entryType,
@@ -482,6 +483,11 @@ class TransactionsController extends BasePosController
                 $this->bankAccountModel->update($bankAccountId, ['balance' => $newBalance]);
             }
         }
+    }
+
+    protected function makePettyCashVoucherNo(string $prefix = 'PC'): string
+    {
+        return substr($prefix . '-' . time(), 0, 20);
     }
 
     protected function storeCustomerPayment(array $post)

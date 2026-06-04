@@ -27,9 +27,9 @@ class ProductsController extends BasePosController
                 'name' => $post['name'] ?? null,
                 'category' => $post['category'] ?? null,
                 'unit' => $post['unit'] ?? null,
-                'stock' => isset($post['stock']) ? $post['stock'] : 0,
-                'cost_rate' => isset($post['cost_rate']) ? $post['cost_rate'] : 0,
-                'sale_rate' => isset($post['sale_rate']) ? $post['sale_rate'] : 0,
+                'stock' => $this->optionalNumber($post['stock'] ?? null),
+                'cost_rate' => $this->optionalNumber($post['cost_rate'] ?? null),
+                'sale_rate' => $this->optionalNumber($post['sale_rate'] ?? null),
                 'image' => $imagePath,
             ];
 
@@ -120,5 +120,14 @@ class ProductsController extends BasePosController
         $file->move($uploadPath, $newName);
 
         return $newName;
+    }
+
+    protected function optionalNumber(mixed $value): float
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return 0.0;
+        }
+
+        return (float) $value;
     }
 }
