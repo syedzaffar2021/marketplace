@@ -299,6 +299,24 @@ function getBankAccountsByType(type) {
     return state.bankAccounts.filter(account => String(account.type) === String(type));
 }
 
+function paymentMethodBadge(method) {
+    const m = (method || 'cash').toLowerCase();
+    const map = {
+        cash:      { label: 'Cash',      bg: 'bg-success' },
+        bank:      { label: 'Bank',      bg: 'bg-primary' },
+        easypaisa: { label: 'Easypaisa', bg: 'bg-info text-dark' },
+        jazzcash:  { label: 'JazzCash',  bg: 'bg-danger' }
+    };
+    const info = map[m] || { label: m.charAt(0).toUpperCase() + m.slice(1), bg: 'bg-secondary' };
+    return `<span class="badge ${info.bg}" style="font-size:0.7em">${info.label}</span>`;
+}
+
+function paymentMethodLabel(method) {
+    const m = (method || 'cash').toLowerCase();
+    const map = { cash: 'Cash', bank: 'Bank', easypaisa: 'Easypaisa', jazzcash: 'JazzCash' };
+    return map[m] || (m.charAt(0).toUpperCase() + m.slice(1));
+}
+
 function getProductByBarcode(barcode) {
     const normalized = String(barcode || '').trim();
     if (!normalized) return null;

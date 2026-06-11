@@ -16,7 +16,7 @@ async function renderTransactions() {
                     ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, '${tx.type}')"><i class="fa-solid fa-edit"></i></button>`
                     : '';
                 const storefrontBadge = tx.storefront_order ? '<span class="badge bg-success">Storefront</span> ' : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${storefrontBadge}${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${storefrontBadge}${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('transactions', result.pagination, result.data.length, 'transactions')}
@@ -61,7 +61,7 @@ async function renderSalesList() {
                 }
                 const delBtn = can('pos.sale.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
                 const editBtn = can('pos.sale.edit') ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, 'sale')"><i class="fa-solid fa-edit"></i>Edit</button>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="8">No sales found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('sale_list', result.pagination, filteredData.length, 'sales')}
@@ -121,7 +121,7 @@ async function renderPurchasesList() {
                 const items = getTransactionItems(tx);
                 const delBtn = can('pos.purchase.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'purchases-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
                 const editBtn = can('pos.purchase.edit') ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, 'purchase')"><i class="fa-solid fa-edit"></i>Edit</button>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="7">No purchases found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_list', result.pagination, result.data.length, 'purchases')}
@@ -146,7 +146,7 @@ async function renderPendingPayments() {
                         ? `<button class="btn btn-sm btn-primary" onclick="openReceivePaymentForm(${tx.id})">Receive</button>`
                         : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
                 }
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || 'Walk-in'}</td><td>${tx.customer_mobile || '—'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || 'Walk-in'}</td><td>${tx.customer_mobile || '—'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button><button class="btn btn-sm btn-success" onclick="openPendingPaymentWhatsapp(${tx.id})"><i class="fa-brands fa-whatsapp"></i>WhatsApp</button></td></tr>`;
             }).join('') || '<tr><td colspan="8">No pending payments</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('pending_payments', result.pagination, result.data.length, 'records')}
@@ -235,7 +235,7 @@ async function renderPendingPurchases() {
                         ? `<button class="btn btn-sm btn-primary" onclick="openPurchasePaymentForm(${tx.id})">Pay</button>`
                         : `<button class="btn btn-sm btn-secondary" disabled>Paid</button>`;
                 }
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${companyName || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td>${payButton} <button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button></td></tr>`;
             }).join('') || '<tr><td colspan="7">No pending purchases</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('pending_purchases', pendingPurchasesPage.pagination, pendingPurchasesPage.data.length, 'records')}
@@ -243,7 +243,7 @@ async function renderPendingPurchases() {
         ${renderTableControls('purchase_receipts')}
         <table class="table table-sm">
             <thead><tr><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'date')">Date ${getSortIcon('purchase_receipts', 'date')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'company_name')">Supplier ${getSortIcon('purchase_receipts', 'company_name')}</th><th>Items</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'paid')">Paid ${getSortIcon('purchase_receipts', 'paid')}</th><th style="cursor:pointer" onclick="handleSort('purchase_receipts', 'remaining')">Remaining ${getSortIcon('purchase_receipts', 'remaining')}</th><th>Action</th></tr></thead>
-            <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
+            <tbody>${paymentReceiptsPage.data.map(tx => `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.company_name || getCompany(tx.company_id)?.name || 'N/A'}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print Receipt</button></td></tr>`).join('') || '<tr><td colspan="6">No purchase payment receipts yet</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('purchase_receipts', paymentReceiptsPage.pagination, paymentReceiptsPage.data.length, 'receipts')}
     `;
@@ -377,7 +377,8 @@ async function savePaymentReceipt() {
         items,
         total: tx.total,
         paid: amount,
-        remaining: newRemaining
+        remaining: newRemaining,
+        paymentMethod: paymentMethod
     }));
 
     closeReceivePaymentForm();
@@ -433,7 +434,8 @@ async function savePurchasePaymentReceipt() {
         items,
         total: tx.total,
         paid: amount,
-        remaining: newRemaining
+        remaining: newRemaining,
+        paymentMethod: paymentMethod
     }));
 
     closePurchasePaymentForm();
@@ -443,6 +445,7 @@ async function savePurchasePaymentReceipt() {
 
 function generatePaymentReceiptHTML(data, date = null) {
 const receiptDate = formatSiteDate(date ? date : new Date());
+    const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
     return `
     <html>
     <head>
@@ -466,6 +469,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         <p class="total">Original Total: Rs ${formatAmount(data.total)}</p>
         <p class="total">Amount Paid Today: Rs ${formatAmount(data.paid)}</p>
         <p class="total">Remaining Balance: Rs ${formatAmount(data.remaining)}</p>
+        ${paymentLine}
         <div class="center"><p>Thank you for your payment!</p></div>
     </body>
     </html>
@@ -474,6 +478,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
 
 function generatePurchasePaymentReceiptHTML(data, date = null) {
 const receiptDate = formatSiteDate(date ? date : new Date());
+    const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
     return `
     <html>
     <head>
@@ -497,6 +502,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         <p class="total">Original Total: Rs ${formatAmount(data.total)}</p>
         <p class="total">Amount Paid Today: Rs ${formatAmount(data.paid)}</p>
         <p class="total">Remaining Balance: Rs ${formatAmount(data.remaining)}</p>
+        ${paymentLine}
         <div class="center"><p>Thank you!</p></div>
     </body>
     </html>

@@ -892,6 +892,7 @@ function buildReceiptData(type, source) {
             total: parseAmount(source.total),
             paid: parseAmount(source.paid),
             remaining: parseAmount(source.remaining),
+            paymentMethod: source.paymentMethod || 'cash',
             footer: 'Thank you for your business!'
         };
     }
@@ -904,6 +905,7 @@ function buildReceiptData(type, source) {
         total: parseAmount(source.total),
         paid: parseAmount(source.paid),
         remaining: parseAmount(source.remaining),
+        paymentMethod: source.paymentMethod || 'cash',
         delivery: source.delivery || 'N/A',
         footer: 'Thank you!'
     };
@@ -928,7 +930,8 @@ function printSale(type) {
             items: saleCart,
             total: document.getElementById('saleTotal').value,
             paid: document.getElementById('saleReceived').value,
-            remaining: document.getElementById('saleRemaining').value
+            remaining: document.getElementById('saleRemaining').value,
+            paymentMethod: document.getElementById('salePaymentMethod')?.value || 'cash'
         });
 
         printHtml(generateReceiptHTML(data, 'sale'));
@@ -946,7 +949,8 @@ function printSale(type) {
         total: document.getElementById('advCartTotal').value,
         paid: document.getElementById('advAmount').value,
         remaining: document.getElementById('advRemaining').value,
-        delivery: document.getElementById('advDelivery').value || 'N/A'
+        delivery: document.getElementById('advDelivery').value || 'N/A',
+        paymentMethod: document.getElementById('advPaymentMethod')?.value || 'cash'
     });
 
     printHtml(generateReceiptHTML(data, 'purchase'));
@@ -955,6 +959,7 @@ function printSale(type) {
 function generateReceiptHTML(data, type, date = null) {
 const receiptDate = formatSiteDate(date ? date : new Date());
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
+    const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
 
     return `
     <html>
@@ -979,6 +984,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         <p class="total">Total: Rs ${formatAmount(data.total)}</p>
         <p>Paid: Rs ${formatAmount(data.paid)}</p>
         <p>Remaining: Rs ${formatAmount(data.remaining)}</p>
+        ${paymentLine}
         ${deliveryLine}
         <div class="center"><p>${data.footer}</p></div>
     </body>
@@ -1016,7 +1022,7 @@ async function showEntityHistory(type, id) {
                 <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
                 <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
                 <td>${formatAmount(tx.total)}</td>
-                <td>${formatAmount(tx.paid)}</td>
+                <td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td>
                 <td>${formatAmount(tx.remaining)}</td>
             </tr>
         `;
@@ -1035,10 +1041,11 @@ async function showEntityHistory(type, id) {
                     <th>Items</th>
                     <th>Total</th>
                     <th>Paid</th>
+                    <th>Method</th>
                     <th>Balance</th>
                 </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="6" class="text-center">No transactions found</td></tr>'}</tbody>
+            <tbody>${rows || '<tr><td colspan="7" class="text-center">No transactions found</td></tr>'}</tbody>
         </table>
         <div class="row mt-3">
             <div class="col-md-6 offset-md-6 text-end">
@@ -1073,6 +1080,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
             <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
             <td>${formatAmount(tx.total)}</td>
             <td>${formatAmount(tx.paid)}</td>
+            <td>${paymentMethodLabel(tx.payment_method)}</td>
             <td>${formatAmount(tx.remaining)}</td>
         </tr>
     `).join('');
@@ -1097,8 +1105,8 @@ ${renderReceiptBranding(title, formatSiteDate(new Date()), [
             `Printed: ${new Date().toLocaleString()}`
         ])}
         <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Total</th><th>Paid</th><th>Balance</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="6">No transactions found</td></tr>'}</tbody>
+            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Total</th><th>Paid</th><th>Method</th><th>Balance</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="7">No transactions found</td></tr>'}</tbody>
         </table>
         <div class="totals">
             <p>Total ${type === 'customer' ? 'Sales' : 'Purchases'}: Rs ${formatAmount(totalPurchases)}</p>
@@ -1162,7 +1170,8 @@ function printTransaction(id) {
             items,
             total: tx.total,
             paid: tx.paid,
-            remaining: tx.remaining
+            remaining: tx.remaining,
+            paymentMethod: tx.payment_method || 'cash'
         }), 'sale', tx.date));
     }
 
@@ -1173,7 +1182,8 @@ function printTransaction(id) {
             total: tx.total,
             paid: tx.paid,
             remaining: tx.remaining,
-            delivery: tx.delivery_date || 'N/A'
+            delivery: tx.delivery_date || 'N/A',
+            paymentMethod: tx.payment_method || 'cash'
         }), 'purchase', tx.date));
     }
 
@@ -1183,7 +1193,8 @@ function printTransaction(id) {
             items,
             total: tx.total,
             paid: tx.paid,
-            remaining: tx.remaining
+            remaining: tx.remaining,
+            paymentMethod: tx.payment_method || 'cash'
         }, tx.date));
     }
 
@@ -1193,7 +1204,8 @@ function printTransaction(id) {
             items,
             total: tx.total,
             paid: tx.paid,
-            remaining: tx.remaining
+            remaining: tx.remaining,
+            paymentMethod: tx.payment_method || 'cash'
         }, tx.date));
     }
 }
