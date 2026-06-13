@@ -18,9 +18,12 @@ async function init() {
             element.setAttribute('aria-selected', 'true');
             element.tabIndex = 0;
             if (currentPanel !== panel) {
-                // clear searches on tab switch
+                // clear searches and filters on tab switch
                 for (const k of Object.keys(searchState)) {
                     searchState[k] = '';
+                }
+                for (const k of Object.keys(filterState)) {
+                    delete filterState[k];
                 }
                 for (const key in paginationState) paginationState[key] = 1;
                 currentEditTxId = null; // Reset edit state when switching tabs

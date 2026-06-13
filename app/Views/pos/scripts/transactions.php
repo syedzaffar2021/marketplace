@@ -25,7 +25,7 @@ async function renderTransactions() {
 
 async function renderSalesList() {
     const result = await fetchServerPage('/transactions?type=sale', 'sale_list');
-    const preBookingOnly = searchState['sale_list'] === 'pre-booking';
+    const preBookingOnly = !!(filterState['sale_list'] && filterState['sale_list'].pre_booking);
 
     // Sort by pre-booking status (pending first)
     const sortedData = result.data.sort((a, b) => {
@@ -69,11 +69,15 @@ async function renderSalesList() {
 }
 
 function togglePreBookingFilter(tableId) {
-    if (searchState[tableId] === 'pre-booking') {
-        searchState[tableId] = '';
-    } else {
-        searchState[tableId] = 'pre-booking';
+    if (!filterState[tableId]) {
+        filterState[tableId] = {};
     }
+    if (filterState[tableId].pre_booking) {
+        delete filterState[tableId].pre_booking;
+    } else {
+        filterState[tableId].pre_booking = 1;
+    }
+    paginationState[tableId] = 1;
     renderSalesList();
 }
 

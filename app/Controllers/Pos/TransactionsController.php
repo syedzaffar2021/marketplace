@@ -42,6 +42,7 @@ class TransactionsController extends BasePosController
             $customerId = $this->request->getGet('customer_id');
             $companyId = $this->request->getGet('company_id');
             $remainingOnly = $this->request->getGet('remaining_only') === '1';
+            $preBooking = $this->request->getGet('pre_booking');
 
             if ($type !== '') {
                 $builder->where('pos_transactions.type', $type);
@@ -54,6 +55,9 @@ class TransactionsController extends BasePosController
             }
             if ($remainingOnly) {
                 $builder->where("(pos_transactions.total - (pos_transactions.paid + $subquery)) >", 0, false);
+            }
+            if ($preBooking !== null && $preBooking !== '') {
+                $builder->where('pos_transactions.pre_booking', (int) $preBooking);
             }
 
             $search = trim((string) $this->request->getGet('search'));

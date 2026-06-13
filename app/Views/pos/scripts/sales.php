@@ -1041,7 +1041,6 @@ async function showEntityHistory(type, id) {
                     <th>Items</th>
                     <th>Total</th>
                     <th>Paid</th>
-                    <th>Method</th>
                     <th>Balance</th>
                 </tr>
             </thead>

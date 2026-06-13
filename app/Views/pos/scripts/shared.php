@@ -84,6 +84,7 @@ const pageSizeMap = {
 };
 const paginationState = {};
 const searchState = {};
+const filterState = {};
 const sortState = {};
 let _focusedSearchId = null;
 let _focusedSearchCaret = 0;
@@ -254,8 +255,17 @@ async function fetchServerPage(endpoint, key) {
     const sortBy = sortState[key] ? sortState[key].column : (endpoint.includes('transactions') ? 'date' : 'id');
     const sortDir = sortState[key] ? sortState[key].direction : 'DESC';
     
+    let extraParams = '';
+    if (filterState[key]) {
+        for (const [fKey, fVal] of Object.entries(filterState[key])) {
+            if (fVal !== undefined && fVal !== null && fVal !== '') {
+                extraParams += `&${fKey}=${encodeURIComponent(fVal)}`;
+            }
+        }
+    }
+    
     const separator = endpoint.includes('?') ? '&' : '?';
-    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}`;
+    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}${extraParams}`;
     
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const result = await resp.json();
@@ -756,7 +766,15 @@ async function exportTableData(key, format) {
 
     if (endpoint) {
         const separator = endpoint.includes('?') ? '&' : '?';
-        const fullUrl = `${apiUrl}${endpoint}${separator}paginate=1&page=1&perPage=1000000&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}`;
+        let extraParams = '';
+        if (filterState[key]) {
+            for (const [fKey, fVal] of Object.entries(filterState[key])) {
+                if (fVal !== undefined && fVal !== null && fVal !== '') {
+                    extraParams += `&${fKey}=${encodeURIComponent(fVal)}`;
+                }
+            }
+        }
+        const fullUrl = `${apiUrl}${endpoint}${separator}paginate=1&page=1&perPage=1000000&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}${extraParams}`;
         
         posToast('Exporting data, please wait...', 'info');
         try {
