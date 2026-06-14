@@ -45,6 +45,7 @@ async function init() {
     bind('navTransactions', 'transactions');
     bind('navPendingPayments', 'pending-payments');
     bind('navPendingPurchases', 'pending-purchases');
+    bind('navPettyCash', 'petty-cash');
     bind('navReport', 'report');
 
     renderCurrentPanel();
@@ -70,6 +71,7 @@ async function renderCurrentPanel(preserveContent = false) {
         transactions: 'navTransactions',
         'pending-payments': 'navPendingPayments',
         'pending-purchases': 'navPendingPurchases',
+        'petty-cash': 'navPettyCash',
         report: 'navReport',
     };
 
@@ -85,6 +87,7 @@ async function renderCurrentPanel(preserveContent = false) {
         case 'transactions': await renderTransactions(); break;
         case 'pending-payments': await renderPendingPayments(); break;
         case 'pending-purchases': await renderPendingPurchases(); break;
+        case 'petty-cash': window.location.href = '/petty-cash'; break;
         case 'report': await renderReports(); break;
         default: await renderDashboard();
     }

@@ -107,6 +107,12 @@
                 </button>
             </li>
             <?php endif; ?>
+            
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="navPettyCash" type="button" role="tab" aria-controls="posContent" aria-selected="false" tabindex="-1">
+                    <i class="fa fa-chart-bar"></i> Petty Cash
+                </button>
+            </li>
 
             <?php if ($can('pos.reports.view')): ?>
             <li class="nav-item" role="presentation">
