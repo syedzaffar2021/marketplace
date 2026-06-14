@@ -94,6 +94,10 @@ async function renderSale(type = 'sale') {
                                 </div>
                             </div>
                             <div class="form-group mb-3">
+                                <label>Notes</label>
+                                <textarea class="form-control" id="advRemarks" placeholder="Additional notes..." rows="2"></textarea>
+                            </div>
+                            <div class="form-group mb-3">
                                 <label>Cart Total</label>
                                 <input type="number" class="form-control" id="advCartTotal" readonly step="0.01">
                             </div>
@@ -230,6 +234,10 @@ async function renderSale(type = 'sale') {
                                 <input type="date" class="form-control" id="saleDeliveryDate">
                             </div>
                         </div>
+                        <div class="form-group mb-3">
+                            <label>Notes</label>
+                            <textarea class="form-control" id="saleRemarks" placeholder="Additional notes..." rows="2"></textarea>
+                        </div>
                     </div>
                     <div class="col-lg-8">
                         <h6 class="mb-2">Sale cart</h6>
@@ -282,6 +290,9 @@ async function renderSale(type = 'sale') {
             document.getElementById('advPaymentMethod').value = editTx.payment_method || 'cash';
             togglePurchaseBankAccount();
             if (editTx.bank_account_id) document.getElementById('advBankAccount').value = editTx.bank_account_id;
+            if (document.getElementById('advRemarks')) {
+                document.getElementById('advRemarks').value = editTx.remarks || '';
+            }
         } else {
             if (category) {
                 document.getElementById('saleCategory').value = category;
@@ -302,6 +313,9 @@ async function renderSale(type = 'sale') {
             document.getElementById('salePaymentMethod').value = editTx.payment_method || 'cash';
             toggleSaleBankAccount();
             if (editTx.bank_account_id) document.getElementById('saleBankAccount').value = editTx.bank_account_id;
+            if (document.getElementById('saleRemarks')) {
+                document.getElementById('saleRemarks').value = editTx.remarks || '';
+            }
         }
     }
 
@@ -404,6 +418,10 @@ async function renderRestaurantSale() {
                                 <label class="small text-muted mb-1">Mobile</label>
                                 <input type="text" class="form-control form-control-sm" id="saleMobile" placeholder="Optional mobile">
                             </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small text-muted mb-1">Notes</label>
+                            <textarea class="form-control form-control-sm" id="saleRemarks" placeholder="Additional notes..." rows="2"></textarea>
                         </div>
                         <div id="saleCartArea" class="mb-3" style="min-height: 250px; max-height: 400px; overflow-y: auto;">
                             <!-- items go here -->
@@ -798,8 +816,9 @@ async function saveSale() {
         remaining: parseAmount(document.getElementById('saleRemaining').value),
         payment_method: document.getElementById('salePaymentMethod')?.value || 'cash',
         bank_account_id: document.getElementById('saleBankAccount')?.value || null,
-        pre_booking: document.getElementById('salePreBooking').checked ? 1 : 0,
-        delivery_date: document.getElementById('salePreBooking').checked ? document.getElementById('saleDeliveryDate').value : null
+        pre_booking: document.getElementById('salePreBooking')?.checked ? 1 : 0,
+        delivery_date: document.getElementById('salePreBooking')?.checked ? document.getElementById('saleDeliveryDate').value : null,
+        remarks: document.getElementById('saleRemarks')?.value || ''
     };
 
     const url = currentEditTxId 
@@ -854,7 +873,8 @@ async function saveAdvancePurchase() {
         delivery_date: document.getElementById('advDelivery').value || null,
         payment_method: document.getElementById('advPaymentMethod').value || 'cash',
         bank_account_id: document.getElementById('advBankAccount').value || null,
-        transport_fee_paid: document.getElementById('advTransportFeePaid').checked ? 1 : 0
+        transport_fee_paid: document.getElementById('advTransportFeePaid').checked ? 1 : 0,
+        remarks: document.getElementById('advRemarks')?.value || ''
     };
 
     const url = currentEditTxId 
