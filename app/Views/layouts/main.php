@@ -37,7 +37,7 @@
         <?= $this->include('partials/sidebar') ?>
 
         <!-- Main Content Area -->
-        <main id="mainContent" class="content flex-grow-1 p-3 p-md-4 ux-main" tabindex="-1" style="min-height: 100vh; overflow-x: hidden;" role="main" aria-label="Main content">
+        <main id="mainContent" class="content flex-grow-1 p-3 ps-md-8 p-md-3 ux-main" tabindex="-1" style="min-height: 100vh; overflow-x: hidden;" role="main" aria-label="Main content">
 
             <!-- Page Header: Title + Subtitle + Actions -->
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-2 mb-3">

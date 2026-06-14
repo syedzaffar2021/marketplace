@@ -966,7 +966,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     <head>
         <title>${data.title}</title>
         <style>
-            body { font-family: 'Courier New', monospace; font-size: 12px; margin: 20px; }
+            body { font-family: Arial, sans-serif; margin: 20px; font-size: 12px; }
             .center { text-align: center; }
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
@@ -976,13 +976,13 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     </head>
     <body>
         ${renderReceiptBranding(data.title, receiptDate)}
-        <p>${data.partyLabel}: ${data.partyName}</p>
+        <p><b>${data.partyLabel}: ${data.partyName}</b></p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
             ${getItemsTableRows(data.items)}
         </table>
         <p class="total">Total: Rs ${formatAmount(data.total)}</p>
-        <p>Paid: Rs ${formatAmount(data.paid)}</p>
+        <p><b>Paid: Rs ${formatAmount(data.paid)}</b></p>
         <p>Remaining: Rs ${formatAmount(data.remaining)}</p>
         ${paymentLine}
         ${deliveryLine}
@@ -1030,7 +1030,7 @@ async function showEntityHistory(type, id) {
 
     const content = `
         <div class="mb-3">
-            <p><strong>Name:</strong> ${entityName}</p>
+            <p><strong>Name: ${entityName}</strong></p>
             <p><strong>Generated:</strong> ${new Date().toLocaleString()}</p>
         </div>
         <table class="table table-bordered table-sm">
@@ -1100,7 +1100,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
     </head>
     <body>
 ${renderReceiptBranding(title, formatSiteDate(new Date()), [
-            `Name: ${entityName}`,
+            `<b>Name: ${entityName}</b>`,
             `Printed: ${new Date().toLocaleString()}`
         ])}
         <table>

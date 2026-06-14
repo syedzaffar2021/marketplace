@@ -455,7 +455,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     <head>
         <title>Payment Receipt</title>
         <style>
-            body { font-family: 'Courier New', monospace; font-size: 12px; margin: 20px; }
+            body { font-family: Arial, sans-serif; margin: 20px; font-size: 12px; }
             .center { text-align: center; }
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
@@ -465,7 +465,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     </head>
     <body>
         ${renderReceiptBranding('Payment Receipt', receiptDate)}
-        <p>Customer: ${data.customer}</p>
+        <p><b>Customer: ${data.customer}</b></p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
             ${getItemsTableRows(data.items)}
@@ -488,7 +488,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     <head>
         <title>Purchase Payment Receipt</title>
         <style>
-            body { font-family: 'Courier New', monospace; font-size: 12px; margin: 20px; }
+            body { font-family: Arial, sans-serif; margin: 20px; font-size: 12px; }
             .center { text-align: center; }
             table { width: 100%; border-collapse: collapse; margin-top: 10px; }
             th, td { border: 1px solid #000; padding: 5px; text-align: left; }
@@ -498,7 +498,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
     </head>
     <body>
         ${renderReceiptBranding('Purchase Payment Receipt', receiptDate)}
-        <p>Supplier: ${data.supplier}</p>
+        <p><b>Supplier: ${data.supplier}</b></p>
         <table>
             <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
             ${getItemsTableRows(data.items)}
