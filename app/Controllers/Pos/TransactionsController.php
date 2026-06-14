@@ -70,7 +70,7 @@ class TransactionsController extends BasePosController
                 ->groupEnd();
             }
 
-            return $this->paginatedResponse($builder, 'date');
+            return $this->paginatedResponse($builder, 'pos_transactions.date');
         }
 
         return $this->response->setJSON(
@@ -80,10 +80,19 @@ class TransactionsController extends BasePosController
                 ->join('customers', 'customers.id = pos_transactions.customer_id AND ' . $this->tenantSql('customers'), 'left')
                 ->join('companies', 'companies.id = pos_transactions.company_id AND ' . $this->tenantSql('companies'), 'left')
                 ->join('bank_accounts', 'bank_accounts.id = pos_transactions.bank_account_id AND ' . $this->tenantSql('bank_accounts'), 'left')
-                ->where('date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
-                ->orderBy('date', 'DESC')
+                ->where('pos_transactions.date >=', date('Y-m-d H:i:s', strtotime('-120 days')))
+                ->orderBy('pos_transactions.date', 'DESC')
                 ->findAll()
         );
+    }
+
+    protected function normalizeSortByColumn(string $sortBy): string
+    {
+        if ($sortBy === 'date') {
+            return 'pos_transactions.date';
+        }
+
+        return $sortBy;
     }
 
     public function delete($id)

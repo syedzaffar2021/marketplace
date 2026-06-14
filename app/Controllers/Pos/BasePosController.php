@@ -148,7 +148,7 @@ abstract class BasePosController extends BaseController
         [$page, $perPage] = $this->getPaginationParams();
         $offset = ($page - 1) * $perPage;
 
-        $orderBy = $this->request->getGet('sortBy') ?: $defaultOrderBy;
+        $orderBy = $this->normalizeSortByColumn($this->request->getGet('sortBy') ?: $defaultOrderBy);
         $direction = strtoupper((string) ($this->request->getGet('sortDir') ?: $defaultDirection)) === 'ASC' ? 'ASC' : 'DESC';
 
         $total = (clone $builder)->countAllResults();
@@ -168,6 +168,11 @@ abstract class BasePosController extends BaseController
                 'sortDir' => $direction,
             ],
         ]);
+    }
+
+    protected function normalizeSortByColumn(string $sortBy): string
+    {
+        return $sortBy;
     }
 
     protected function tenantId(): ?int

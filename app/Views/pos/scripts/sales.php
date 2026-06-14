@@ -843,7 +843,11 @@ async function saveSale() {
     currentEditTxId = null;
     posEndSave();
     await loadData();
-    renderSale('sale');
+    if (document.getElementById('navSalesList')) {
+        document.getElementById('navSalesList').click();
+    } else {
+        renderSale('sale');
+    }
 }
 
 async function saveAdvancePurchase() {
@@ -899,7 +903,11 @@ async function saveAdvancePurchase() {
     currentEditTxId = null;
     posEndSave();
     await loadData();
-    renderSale('purchase');
+    if (document.getElementById('navPurchasesList')) {
+        document.getElementById('navPurchasesList').click();
+    } else {
+        renderSale('purchase');
+    }
 }
 
 function buildReceiptData(type, source) {
