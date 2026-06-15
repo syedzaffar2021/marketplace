@@ -345,7 +345,8 @@ function toggleSaleDeliveryDate() {
 function updateCustomerAutoFill() {
     const input = document.getElementById('saleCustomer');
     const mobileInput = document.getElementById('saleMobile');
-    if (!input || !mobileInput) return;
+    if (!input) return;
+    //if (!input || !mobileInput) return;
 
     input.addEventListener('change', () => {
         const value = input.value.trim().toLowerCase();
