@@ -207,17 +207,17 @@ async function renderCustomers() {
                             <input type="hidden" id="custId">
                             <div class="form-group mb-3"><label>Name</label><input class="form-control" id="custName" placeholder="Name" required></div>
                             <div class="form-group mb-3"><label>Mobile</label><input class="form-control" id="custMobile" placeholder="Mobile"></div>
-                            <div class="row">
+                            <!--div class="row">
                                 <div class="col-md-4">
-                                    <div class="form-group mb-3"><label>Opening Total</label><input type="number" step="0.01" class="form-control" id="custOpeningTotal" value="0" oninput="calculateOpeningBalance()"></div>
+                                    <div class="form-group mb-3"><label>Opening Total</label><input type="number" step="1" class="form-control" id="custOpeningTotal" value="0" oninput="calculateOpeningBalance()"></div>
                                 </div>
                                 <div class="col-md-4">
-                                    <div class="form-group mb-3"><label>Opening Paid</label><input type="number" step="0.01" class="form-control" id="custOpeningPaid" value="0" oninput="calculateOpeningBalance()"></div>
+                                    <div class="form-group mb-3"><label>Opening Paid</label><input type="number" step="1" class="form-control" id="custOpeningPaid" value="0" oninput="calculateOpeningBalance()"></div>
                                 </div>
                                 <div class="col-md-4">
-                                    <div class="form-group mb-3"><label>Opening Balance</label><input type="number" step="0.01" class="form-control" id="custOpeningBalance" value="0" readonly></div>
+                                    <div class="form-group mb-3"><label>Opening Balance</label><input type="number" step="1" class="form-control" id="custOpeningBalance" value="0" readonly></div>
                                 </div>
-                            </div>
+                            </div-->
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -389,8 +389,8 @@ async function saveCustomer(event) {
         id: document.getElementById('custId').value,
         name: document.getElementById('custName').value,
         mobile: document.getElementById('custMobile').value,
-        opening_total: parseAmount(document.getElementById('custOpeningTotal').value),
-        opening_paid: parseAmount(document.getElementById('custOpeningPaid').value)
+        opening_total: 0, //parseAmount(document.getElementById('custOpeningTotal').value),
+        opening_paid: 0 //parseAmount(document.getElementById('custOpeningPaid').value)
     };
 
     const response = await fetch(apiUrl + '/customers', {

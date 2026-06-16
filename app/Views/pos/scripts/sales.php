@@ -922,6 +922,7 @@ function buildReceiptData(type, source) {
             paid: parseAmount(source.paid),
             remaining: parseAmount(source.remaining),
             paymentMethod: source.paymentMethod || 'cash',
+            remarks: source.remarks || '',
             footer: 'Thank you for your business!'
         };
     }
@@ -936,17 +937,16 @@ function buildReceiptData(type, source) {
         remaining: parseAmount(source.remaining),
         paymentMethod: source.paymentMethod || 'cash',
         delivery: source.delivery || 'N/A',
+        remarks: source.remarks || '',
         footer: 'Thank you!'
     };
 }
-
 function printHtml(html) {
     const printWindow = window.open('', '_blank');
     printWindow.document.write(html);
     printWindow.document.close();
     printWindow.print();
 }
-
 function printSale(type) {
     if (type === 'sale') {
         if (!saleCart.length) {
@@ -960,7 +960,8 @@ function printSale(type) {
             total: document.getElementById('saleTotal').value,
             paid: document.getElementById('saleReceived').value,
             remaining: document.getElementById('saleRemaining').value,
-            paymentMethod: document.getElementById('salePaymentMethod')?.value || 'cash'
+            paymentMethod: document.getElementById('salePaymentMethod')?.value || 'cash',
+            remarks: document.getElementById('saleRemarks')?.value || ''
         });
 
         printHtml(generateReceiptHTML(data, 'sale'));
@@ -979,19 +980,29 @@ function printSale(type) {
         paid: document.getElementById('advAmount').value,
         remaining: document.getElementById('advRemaining').value,
         delivery: document.getElementById('advDelivery').value || 'N/A',
-        paymentMethod: document.getElementById('advPaymentMethod')?.value || 'cash'
+        paymentMethod: document.getElementById('advPaymentMethod')?.value || 'cash',
+        remarks: document.getElementById('advRemarks')?.value || ''
     });
 
     printHtml(generateReceiptHTML(data, 'purchase'));
 }
 
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function generateReceiptHTML(data, type, date = null) {
-const receiptDate = formatSiteDate(date ? date : new Date());
+    const receiptDate = formatSiteDate(date ? date : new Date());
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
+    const remarksLine = data.remarks ? `<p><strong>Notes:</strong> ${escapeHtml(data.remarks)}</p>` : '<p><strong>Notes:</strong></p>';
 
     return `
-    <html>
     <head>
         <title>${data.title}</title>
         <style>
@@ -1014,6 +1025,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         <p><b>Paid: Rs ${formatAmount(data.paid)}</b></p>
         <p>Remaining: Rs ${formatAmount(data.remaining)}</p>
         ${paymentLine}
+        ${remarksLine}
         ${deliveryLine}
         <div class="center"><p>${data.footer}</p></div>
     </body>
@@ -1037,65 +1049,103 @@ async function showEntityHistory(type, id) {
     const entityName = entity?.name || (type === 'customer' ? `Customer #${id}` : `Supplier #${id}`);
     const title = type === 'customer' ? 'Customer Transaction History' : 'Supplier Transaction History';
 
-    let totalPurchases = 0;
-    let totalPaid = 0;
+    let historySortDirection = 'DESC';
+    const historyTableArea = document.getElementById('historyTableArea');
+    const printBtn = document.getElementById('printHistoryBtn');
+    const whatsappBtn = document.getElementById('whatsappHistoryModalBtn');
 
-    const rows = transactions.map(tx => {
-        const isOriginal = ['sale', 'purchase', 'advance_purchase'].includes(tx.type);
-        if (isOriginal) totalPurchases += parseAmount(tx.total);
-        totalPaid += parseAmount(tx.paid);
+    function sortHistoryTransactions(items) {
+        return [...items].sort((a, b) => {
+            const aValue = new Date(a.date).getTime();
+            const bValue = new Date(b.date).getTime();
+            return historySortDirection === 'ASC' ? aValue - bValue : bValue - aValue;
+        });
+    }
 
-        return `
-            <tr>
-                <td>${formatSiteDate(tx.date)}</td>
-                <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
-                <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
-                <td>${formatAmount(tx.total)}</td>
-                <td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td>
-                <td>${formatAmount(tx.remaining)}</td>
-            </tr>
-        `;
-    }).join('');
+    function getDateSortIcon() {
+        return historySortDirection === 'ASC'
+            ? '<i class="fa fa-sort-up ms-1"></i>'
+            : '<i class="fa fa-sort-down ms-1"></i>';
+    }
 
-    const content = `
-        <div class="mb-3">
-            <p><strong>Name: ${entityName}</strong></p>
-            <p><strong>Generated:</strong> ${new Date().toLocaleString()}</p>
-        </div>
-        <table class="table table-bordered table-sm">
-            <thead>
-                <tr class="table-dark">
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Items</th>
-                    <th>Total</th>
-                    <th>Paid</th>
-                    <th>Balance</th>
+    function renderHistory() {
+        let totalPurchases = 0;
+        let totalPaid = 0;
+
+        const sortedTransactions = sortHistoryTransactions(transactions);
+        const rows = sortedTransactions.map(tx => {
+            const isOriginal = ['sale', 'purchase', 'advance_purchase'].includes(tx.type);
+            if (isOriginal) totalPurchases += parseAmount(tx.total);
+            totalPaid += parseAmount(tx.paid);
+
+            return `
+                <tr>
+                    <td>${formatSiteDate(tx.date)}</td>
+                    <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
+                    <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
+                    <td>${formatAmount(tx.total)}</td>
+                    <td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td>
+                    <td>${formatAmount(tx.remaining)}</td>
                 </tr>
-            </thead>
-            <tbody>${rows || '<tr><td colspan="7" class="text-center">No transactions found</td></tr>'}</tbody>
-        </table>
-        <div class="row mt-3">
-            <div class="col-md-6 offset-md-6 text-end">
-                <p class="mb-1"><strong>Total ${type === 'customer' ? 'Sales' : 'Purchases'}:</strong> Rs ${formatAmount(totalPurchases)}</p>
-                <p class="mb-1"><strong>Total Paid:</strong> Rs ${formatAmount(totalPaid)}</p>
-                <p class="mb-0 text-danger h5"><strong>Outstanding Balance:</strong> Rs ${formatAmount(totalPurchases - totalPaid)}</p>
+            `;
+        }).join('');
+
+        const content = `
+            <div class="mb-3">
+                <p><strong>Name: ${entityName}</strong></p>
+                <p><strong>Generated:</strong> ${new Date().toLocaleString()}</p>
             </div>
-        </div>
-    `;
+            <table class="table table-bordered table-sm">
+                <thead>
+                    <tr class="table-dark">
+                        <th class="history-sort-date" role="button" tabindex="0" style="cursor:pointer" aria-label="Sort by date">Date ${getDateSortIcon()}</th>
+                        <th>Type</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Balance</th>
+                    </tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="6" class="text-center">No transactions found</td></tr>'}</tbody>
+            </table>
+            <div class="row mt-3">
+                <div class="col-md-6 offset-md-6 text-end">
+                    <p class="mb-1"><strong>Total ${type === 'customer' ? 'Sales' : 'Purchases'}:</strong> Rs ${formatAmount(totalPurchases)}</p>
+                    <p class="mb-1"><strong>Total Paid:</strong> Rs ${formatAmount(totalPaid)}</p>
+                    <p class="mb-0 text-danger h5"><strong>Outstanding Balance:</strong> Rs ${formatAmount(totalPurchases - totalPaid)}</p>
+                </div>
+            </div>
+        `;
 
-    document.getElementById('historyTableArea').innerHTML = content;
-    document.getElementById('historyModalLabel').innerText = title;
+        historyTableArea.innerHTML = content;
+        document.getElementById('historyModalLabel').innerText = title;
 
-    document.getElementById('printHistoryBtn').onclick = () => {
-        printEntityHistory(type, id, transactions, entityName, title, totalPurchases, totalPaid);
-    };
+        const dateHeader = historyTableArea.querySelector('.history-sort-date');
+        if (dateHeader) {
+            dateHeader.onclick = () => {
+                historySortDirection = historySortDirection === 'ASC' ? 'DESC' : 'ASC';
+                renderHistory();
+            };
+            dateHeader.onkeypress = (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    historySortDirection = historySortDirection === 'ASC' ? 'DESC' : 'ASC';
+                    renderHistory();
+                }
+            };
+        }
 
-    document.getElementById('whatsappHistoryModalBtn').onclick = () => {
-        const mobile = entity?.mobile || entity?.contact || '';
-        sendHistoryWhatsapp(type, entityName, mobile, transactions, totalPurchases, totalPaid);
-    };
+        printBtn.onclick = () => {
+            printEntityHistory(type, id, sortedTransactions, entityName, title, totalPurchases, totalPaid);
+        };
 
+        whatsappBtn.onclick = () => {
+            const mobile = entity?.mobile || entity?.contact || '';
+            sendHistoryWhatsapp(type, entityName, mobile, sortedTransactions, totalPurchases, totalPaid);
+        };
+    }
+
+    renderHistory();
     const modal = new bootstrap.Modal(document.getElementById('historyModal'));
     modal.show();
 }
