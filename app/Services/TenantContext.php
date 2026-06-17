@@ -154,7 +154,7 @@ class TenantContext
     {
         $nonDefault = array_values(array_filter(
             $memberships,
-            static fn (array $membership): bool => ($membership['slug'] ?? '') !== 'default'
+            static fn (array $membership): bool => ($membership['slug'] ?? '') !== 'stopdefault'
         ));
 
         return count($nonDefault) === 1 ? $nonDefault : $memberships;
@@ -164,7 +164,7 @@ class TenantContext
     {
         $nonDefault = array_values(array_filter(
             $tenants,
-            static fn (array $tenant): bool => ($tenant['slug'] ?? '') !== 'default'
+            static fn (array $tenant): bool => ($tenant['slug'] ?? '') !== 'stopdefault'
         ));
 
         return count($nonDefault) === 1 ? $nonDefault : $tenants;

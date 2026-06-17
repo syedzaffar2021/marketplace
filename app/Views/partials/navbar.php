@@ -5,6 +5,9 @@ $tenantContext = service('tenantContext');
 $currentTenant = $tenantContext->tenant();
 $availableTenants = $tenantContext->availableTenants();
 $canSwitchTenants = $tenantContext->canSwitchTenants();
+echo '<!-- Tenant: ' . $currentTenant['id'] . ' -->';
+echo '<!-- Available Tenants: ' . implode(', ', array_map(fn($t) => $t['id'], $availableTenants)) . ' -->';
+echo '<!-- Can Switch Tenants: ' . ($canSwitchTenants ? 'Yes' : 'No') . ' -->';
 ?>
 
 <nav class="navbar navbar-top navbar-expand navbar-dark bg-primary border-bottom shadow-sm">
@@ -183,5 +186,23 @@ document.addEventListener('DOMContentLoaded', function() {
         document.body.classList.remove('desktop-sidebar-collapsed');
         toggleBtn.setAttribute('aria-expanded', document.body.classList.contains('mobile-sidebar-open') ? 'true' : 'false');
     });
+
+
+    // Handle tenant switching from dropdown
+    // Fix: Prevent Bootstrap dropdown from interfering with form submission
+    const tenantDropdownMenu = document.querySelector('[aria-labelledby="navbarTenantDropdown"]');
+    if (tenantDropdownMenu) {
+        const tenantSwitchButtons = tenantDropdownMenu.querySelectorAll('form button[type="submit"]');
+        tenantSwitchButtons.forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const form = this.closest('form');
+                if (form) {
+                    form.submit();
+                }
+            });
+        });
+    }
 });
 </script>

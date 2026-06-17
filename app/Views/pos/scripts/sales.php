@@ -1003,6 +1003,7 @@ function generateReceiptHTML(data, type, date = null) {
     const remarksLine = data.remarks ? `<p><strong>Notes:</strong> ${escapeHtml(data.remarks)}</p>` : '<p><strong>Notes:</strong></p>';
 
     return `
+    <html>
     <head>
         <title>${data.title}</title>
         <style>
