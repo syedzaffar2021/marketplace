@@ -1263,7 +1263,8 @@ function printTransaction(id) {
             paid: tx.paid,
             remaining: tx.remaining,
             delivery: tx.delivery_date || 'N/A',
-            paymentMethod: tx.payment_method || 'cash'
+            paymentMethod: tx.payment_method || 'cash',
+            remarks: tx.remarks || ''
         }), 'purchase', tx.date));
     }
 
