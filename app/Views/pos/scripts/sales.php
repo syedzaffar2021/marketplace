@@ -1250,7 +1250,8 @@ function printTransaction(id) {
             total: tx.total,
             paid: tx.paid,
             remaining: tx.remaining,
-            paymentMethod: tx.payment_method || 'cash'
+            paymentMethod: tx.payment_method || 'cash',
+            remarks: tx.remarks || ''
         }), 'sale', tx.date));
     }
 

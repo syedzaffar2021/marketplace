@@ -370,16 +370,21 @@ class TransactionsController extends BasePosController
         if ($type === 'sale' && empty($customerId) && ! empty($post['customer_name'])) {
             $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
             $customerName = $post['customer_name'];
+            $tenantId = $this->tenantId();
             $existingCustomer = null;
 
             // Specific shit for JSC By Suliman
-            if ($this->tenantId() == '6' || $this->tenantId() == '7') {
-                $existingCustomer = $this->customerModel->where('mobile', $customerMobile)->where('name', $customerName)->where('tenant_id', $this->tenantId)->first();
-            }else{
+            if ($tenantId == '6' || $tenantId == '7') {
+                $existingCustomer = $this->customerModel
+                    ->where('mobile', $customerMobile)
+                    ->where('name', $customerName)
+                    ->where('tenant_id', $tenantId)
+                    ->first();
+            } else {
                 $existingCustomer = $customerMobile !== ''
-                ? $this->customerModel->where('mobile', $customerMobile)->where('tenant_id', $this->tenantId)->first()
-                : null;
-            }            
+                    ? $this->customerModel->where('mobile', $customerMobile)->where('tenant_id', $tenantId)->first()
+                    : null;
+            }
             
             if ($existingCustomer) {
                 $customerId = $existingCustomer['id'];
