@@ -938,6 +938,7 @@ function buildReceiptData(type, source) {
         paymentMethod: source.paymentMethod || 'cash',
         delivery: source.delivery || 'N/A',
         remarks: source.remarks || '',
+        transport_fee_paid: source.transport_fee_paid ? 'Yes' : 'No',
         footer: 'Thank you!'
     };
 }
@@ -1001,6 +1002,7 @@ function generateReceiptHTML(data, type, date = null) {
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
     const remarksLine = data.remarks ? `<p><strong>Notes:</strong> ${escapeHtml(data.remarks)}</p>` : '<p><strong>Notes:</strong></p>';
+    const transportFeeLine = data.transport_fee_paid ? `<p><strong>Transport Fee Paid:</strong> ${data.transport_fee_paid}</p>` : '';
 
     return `
     <html>
@@ -1028,6 +1030,7 @@ function generateReceiptHTML(data, type, date = null) {
         ${paymentLine}
         ${remarksLine}
         ${deliveryLine}
+        ${transportFeeLine}
         <div class="center"><p>${data.footer}</p></div>
     </body>
     </html>
@@ -1264,7 +1267,8 @@ function printTransaction(id) {
             remaining: tx.remaining,
             delivery: tx.delivery_date || 'N/A',
             paymentMethod: tx.payment_method || 'cash',
-            remarks: tx.remarks || ''
+            remarks: tx.remarks || '',
+            transport_fee_paid: tx.transport_fee_paid ? 'Yes' : 'No'
         }), 'purchase', tx.date));
     }
 

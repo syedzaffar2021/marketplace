@@ -419,8 +419,8 @@ function loadCustomer(id) {
     document.getElementById('custId').value = customer.id;
     document.getElementById('custName').value = customer.name;
     document.getElementById('custMobile').value = customer.mobile;
-    document.getElementById('custOpeningTotal').value = formatAmount(customer.opening_total || 0);
-    document.getElementById('custOpeningPaid').value = formatAmount(customer.opening_paid || 0);
+    //document.getElementById('custOpeningTotal').value = formatAmount(customer.opening_total || 0);
+    //document.getElementById('custOpeningPaid').value = formatAmount(customer.opening_paid || 0);
     calculateOpeningBalance();
     showPosModal('customerModal');
 }
@@ -554,8 +554,8 @@ async function saveCompany(event) {
         name: document.getElementById('companyName').value,
         contact: document.getElementById('companyContact').value,
         address: document.getElementById('companyAddress').value,
-        opening_total: parseAmount(document.getElementById('companyOpeningTotal').value),
-        opening_paid: parseAmount(document.getElementById('companyOpeningPaid').value)
+        opening_total: 0, //parseAmount(document.getElementById('companyOpeningTotal').value),
+        opening_paid: 0, //parseAmount(document.getElementById('companyOpeningPaid').value)
     };
 
     const response = await fetch(apiUrl + '/companies', {
@@ -585,8 +585,8 @@ function loadCompany(id) {
     document.getElementById('companyName').value = company.name;
     document.getElementById('companyContact').value = company.contact;
     document.getElementById('companyAddress').value = company.address;
-    document.getElementById('companyOpeningTotal').value = formatAmount(company.opening_total || 0);
-    document.getElementById('companyOpeningPaid').value = formatAmount(company.opening_paid || 0);
+    // document.getElementById('companyOpeningTotal').value = formatAmount(company.opening_total || 0);
+    //document.getElementById('companyOpeningPaid').value = formatAmount(company.opening_paid || 0);
     calculateCompanyOpeningBalance();
     showPosModal('companyModal');
 }
@@ -612,13 +612,13 @@ async function deleteCompany(id) {
 }
 
 function calculateOpeningBalance() {
-    const total = parseAmount(document.getElementById('custOpeningTotal').value || 0);
-    const paid = parseAmount(document.getElementById('custOpeningPaid').value || 0);
-    document.getElementById('custOpeningBalance').value = formatAmount(total - paid);
+    const total = 0; //parseAmount(document.getElementById('custOpeningTotal').value || 0);
+    const paid = 0; //parseAmount(document.getElementById('custOpeningPaid').value || 0);
+    //document.getElementById('custOpeningBalance').value = formatAmount(total - paid);
 }
 
 function calculateCompanyOpeningBalance() {
-    const total = parseAmount(document.getElementById('companyOpeningTotal').value || 0);
-    const paid = parseAmount(document.getElementById('companyOpeningPaid').value || 0);
-    document.getElementById('companyOpeningBalance').value = formatAmount(total - paid);
+    //const total = parseAmount(document.getElementById('companyOpeningTotal').value || 0);
+    //const paid = parseAmount(document.getElementById('companyOpeningPaid').value || 0);
+    //document.getElementById('companyOpeningBalance').value = formatAmount(total - paid);
 }

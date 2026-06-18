@@ -900,15 +900,15 @@ async function handleTableImportFile(event) {
                         name: row['Name'] || '',
                         contact: row['Contact'] || '',
                         address: row['Address'] || '',
-                        opening_total: parseAmount(row['Opening Total']),
-                        opening_paid: parseAmount(row['Opening Paid'])
+                        //opening_total: parseAmount(row['Opening Total']),
+                        //opening_paid: parseAmount(row['Opening Paid'])
                     };
                 } else if (currentImportKey === 'customers') {
                     payload = {
                         name: row['Name'] || '',
                         mobile: row['Mobile'] || '',
-                        opening_total: parseAmount(row['Opening Total']),
-                        opening_paid: parseAmount(row['Opening Paid'])
+                        //opening_total: parseAmount(row['Opening Total']),
+                        //opening_paid: parseAmount(row['Opening Paid'])
                     };
                 } else if (currentImportKey === 'bank_accounts') {
                     payload = {
