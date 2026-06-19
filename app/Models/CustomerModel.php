@@ -10,6 +10,41 @@ class CustomerModel extends TenantAwareModel
     protected $useTimestamps = true;
     protected $returnType = 'array';
 
+    public function findBySaleIdentity(?string $name, ?string $mobile): ?array
+    {
+        $customerName = (string) $name;
+        $customerMobile = (string) $mobile;
+        $tenantId = service('tenantContext')->id();
+
+        if ($tenantId === null || ($customerName === '' && $customerMobile === '')) {
+            return null;
+        }
+
+        if ($customerMobile === '') {
+            return $this->db->query(
+                "SELECT id, name, mobile
+                 FROM customers
+                 WHERE tenant_id = ?
+                   AND name = ?
+                   AND (mobile IS NULL OR TRIM(mobile) = '')
+                 ORDER BY id ASC
+                 LIMIT 1",
+                [$tenantId, $customerName]
+            )->getRowArray() ?: null;
+        }
+
+        return $this->db->query(
+            "SELECT id, name, mobile
+             FROM customers
+             WHERE tenant_id = ?
+               AND name = ?
+               AND mobile = ?
+             ORDER BY id ASC
+             LIMIT 1",
+            [$tenantId, $customerName, $customerMobile]
+        )->getRowArray() ?: null;
+    }
+
     public function updateBalance(int $id, float $total, float $paid)
     {
         $customer = $this->find($id);
@@ -23,4 +58,5 @@ class CustomerModel extends TenantAwareModel
 
         return $this->update($id, $customer);
     }
+
 }

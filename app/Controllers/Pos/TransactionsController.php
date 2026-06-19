@@ -220,25 +220,17 @@ class TransactionsController extends BasePosController
         $firstItem = $items[0] ?? null;
         $customerId = $post['customer_id'] ?? $oldTx['customer_id'];
 
-        if ($type === 'sale' && empty($post['customer_id']) && ! empty($post['customer_name'])) {
-            $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
-            $existingCustomer = $customerMobile !== ''
-                ? $this->customerModel->where('mobile', $customerMobile)->first()
-                : null;
-            if ($existingCustomer) {
-                $customerId = $existingCustomer['id'];
-                if ($post['customer_name'] !== $existingCustomer['name']) {
-                    $this->customerModel->update($customerId, ['name' => $post['customer_name']]);
-                }
-            } else {
-                $this->customerModel->insert([
-                    'name' => $post['customer_name'],
-                    'mobile' => $customerMobile !== '' ? $customerMobile : null,
-                    'total_purchases' => $total,
-                    'total_paid' => $paid,
-                    'balance' => $remaining,
-                ]);
-                $customerId = $this->customerModel->getInsertID();
+        if ($type === 'sale') {
+            $customerResult = $this->resolveSaleCustomer(
+                (string) ($post['customer_name'] ?? ''),
+                (string) ($post['customer_mobile'] ?? ''),
+                $total,
+                $paid,
+                $customerId ? (int) $customerId : null
+            );
+            $customerId = $customerResult['id'];
+
+            if ($customerResult['created']) {
                 $this->logActivity('customer_created', sprintf('Customer "%s" was created during sale update', (string) $post['customer_name']));
             }
         }
@@ -367,40 +359,18 @@ class TransactionsController extends BasePosController
         $customerId = $post['customer_id'] ?? null;
         $customerWasCreated = false;
 
-        if ($type === 'sale' && empty($customerId) && ! empty($post['customer_name'])) {
-            $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
-            $customerName = $post['customer_name'];
-            $tenantId = $this->tenantId();
-            $existingCustomer = null;
+        if ($type === 'sale') {
+            $customerResult = $this->resolveSaleCustomer(
+                (string) ($post['customer_name'] ?? ''),
+                (string) ($post['customer_mobile'] ?? ''),
+                $total,
+                $paid,
+                $customerId ? (int) $customerId : null
+            );
+            $customerId = $customerResult['id'];
+            $customerWasCreated = $customerResult['created'];
 
-            // Specific shit for JSC By Suliman
-            if ($tenantId == '6' || $tenantId == '7') {
-                $existingCustomer = $this->customerModel
-                    ->where('mobile', $customerMobile)
-                    ->where('name', $customerName)
-                    ->where('tenant_id', $tenantId)
-                    ->first();
-            } else {
-                $existingCustomer = $customerMobile !== ''
-                    ? $this->customerModel->where('mobile', $customerMobile)->where('tenant_id', $tenantId)->first()
-                    : null;
-            }
-            
-            if ($existingCustomer) {
-                $customerId = $existingCustomer['id'];
-                if (! empty($post['customer_name']) && $post['customer_name'] !== $existingCustomer['name']) {
-                    $this->customerModel->update($customerId, ['name' => $post['customer_name']]);
-                }
-            } else {
-                $this->customerModel->insert([
-                    'name' => $post['customer_name'],
-                    'mobile' => $customerMobile !== '' ? $customerMobile : null,
-                    'total_purchases' => $total,
-                    'total_paid' => $paid,
-                    'balance' => $remaining,
-                ]);
-                $customerId = $this->customerModel->getInsertID();
-                $customerWasCreated = true;
+            if ($customerWasCreated) {
                 $this->logActivity('customer_created', sprintf('Customer "%s" was created during sale', (string) $post['customer_name']));
             }
         }
@@ -471,6 +441,55 @@ class TransactionsController extends BasePosController
         }
 
         return $this->response->setJSON(['success' => true]);
+    }
+
+    protected function resolveSaleCustomer(string $name, string $mobile, float $total, float $paid, ?int $fallbackCustomerId = null): array
+    {
+        $customerName = trim($name);
+        $customerMobile = trim($mobile);
+
+        if ($customerName === '' && $customerMobile === '') {
+            return [
+                'id' => $fallbackCustomerId,
+                'created' => false,
+            ];
+        }
+
+        $existingCustomer = $this->customerModel->findBySaleIdentity($customerName, $customerMobile);
+        if ($existingCustomer) {
+            $customerId = (int) $existingCustomer['id'];
+            $updates = [];
+
+            if ($customerName !== '' && trim((string) ($existingCustomer['name'] ?? '')) === '') {
+                $updates['name'] = $customerName;
+            }
+
+            if ($customerMobile !== '' && trim((string) ($existingCustomer['mobile'] ?? '')) === '') {
+                $updates['mobile'] = $customerMobile;
+            }
+
+            if ($updates !== []) {
+                $this->customerModel->update($customerId, $updates);
+            }
+
+            return [
+                'id' => $customerId,
+                'created' => false,
+            ];
+        }
+
+        $this->customerModel->insert([
+            'name' => $customerName !== '' ? $customerName : null,
+            'mobile' => $customerMobile !== '' ? $customerMobile : null,
+            'total_purchases' => $total,
+            'total_paid' => $paid,
+            'balance' => $total - $paid,
+        ]);
+
+        return [
+            'id' => (int) $this->customerModel->getInsertID(),
+            'created' => true,
+        ];
     }
 
     protected function applyFinancialMovement(string $type, float $amount, string $paymentMethod, ?int $bankAccountId): void
