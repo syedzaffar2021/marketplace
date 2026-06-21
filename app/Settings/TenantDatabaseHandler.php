@@ -84,30 +84,34 @@ class TenantDatabaseHandler extends ArrayHandler
         $prepared = $this->prepareValue($value);
         $tenantId = $this->getTenantIdSafely();
 
-        // If it was stored then we need to update
-        if ($this->has($class, $property, $context)) {
-            $query = $this->builder
-                ->where('class', $class)
-                ->where('key', $property)
-                ->where('context', $context);
+        // We must check if the setting exists SPECIFICALLY for this tenant, 
+        // not just if it exists in the ArrayHandler (which might be the global fallback).
+        $query = $this->builder
+            ->where('class', $class)
+            ->where('key', $property)
+            ->where('context', $context);
             
-            if ($tenantId !== null) {
-                $query->where('tenant_id', $tenantId);
-            } else {
-                $query->groupStart()
-                        ->where('tenant_id', null)
-                        ->orWhere('tenant_id', 0)
-                      ->groupEnd();
-            }
+        if ($tenantId !== null) {
+            $query->where('tenant_id', $tenantId);
+        } else {
+            $query->groupStart()
+                    ->where('tenant_id', null)
+                    ->orWhere('tenant_id', 0)
+                  ->groupEnd();
+        }
 
+        $exists = $query->countAllResults(false) > 0;
+
+        if ($exists) {
             $result = $query->update([
                 'value'      => $prepared,
                 'type'       => $type,
                 'context'    => $context,
                 'updated_at' => $time,
             ]);
-            // ...otherwise insert it
         } else {
+            // Reset the builder since countAllResults modifies it
+            $this->builder->resetQuery();
             $result = $this->builder
                 ->insert([
                     'class'      => $class,
