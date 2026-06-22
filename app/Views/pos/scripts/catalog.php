@@ -158,7 +158,7 @@ async function renderCompanies() {
                             <div class="form-group mb-2"><label>Company Name</label><input type="text" class="form-control" id="companyName" required></div>
                             <div class="form-group mb-2"><label>Contact</label><input type="text" class="form-control" id="companyContact"></div>
                             <div class="form-group mb-2"><label>Address</label><input type="text" class="form-control" id="companyAddress"></div>
-                            <div class="row">
+                            <!--div class="row">
                                 <div class="col-md-4">
                                     <div class="form-group mb-2"><label>Opening Total</label><input type="number" step="0.01" class="form-control" id="companyOpeningTotal" value="0" oninput="calculateCompanyOpeningBalance()"></div>
                                 </div>
@@ -168,7 +168,7 @@ async function renderCompanies() {
                                 <div class="col-md-4">
                                     <div class="form-group mb-2"><label>Opening Balance</label><input type="number" step="0.01" class="form-control" id="companyOpeningBalance" value="0" readonly></div>
                                 </div>
-                            </div>
+                            </div-->
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>

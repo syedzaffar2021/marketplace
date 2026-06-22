@@ -40,9 +40,7 @@ async function renderSale(type = 'sale') {
                             <div class="form-group mb-3">
                                 <label>Product Category</label>
                                 <select class="form-control" id="advCategory" onchange="loadAdvProducts()">
-                                    <option value="steel">Steel</option>
-                                    <option value="cement">Cement</option>
-                                    <option value="other">Other Products</option>
+                                    ${getProductCategoryOptions()}
                                 </select>
                             </div>
                             <div class="form-group mb-3">
@@ -186,9 +184,7 @@ async function renderSale(type = 'sale') {
                         <div class="form-group mb-3">
                             <label>Category</label>
                             <select class="form-control" id="saleCategory" onchange="loadSaleProducts()">
-                                <option value="steel">Steel</option>
-                                <option value="cement">Cement</option>
-                                <option value="other">Other Products</option>
+                                ${getProductCategoryOptions()}
                             </select>
                         </div>
                         <div class="form-group mb-3">

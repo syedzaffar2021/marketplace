@@ -505,6 +505,17 @@ function getTransactionItems(tx) {
     return [];
 }
 
+function getProductCategoryOptions() {
+    const categories = [...new Set(state.products.map(p => (p.category || '').trim()).filter(Boolean))];
+    if (!categories.length) {
+        return '<option value="">No categories</option>';
+    }
+    return categories.map(cat => {
+        const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+        return `<option value="${cat}">${label}</option>`;
+    }).join('');
+}
+
 function getItemNames(items) {
     const names = items.map(item => item.product_name).filter(Boolean);
     if (!names.length) {
@@ -652,23 +663,28 @@ function buildGroupedRows(transactions, type) {
     });
 }
 
-function buildReportCsv(rows, title) {
+function buildReportCsv(rows, title, includeQuantity = false) {
     const partyHeader = title === 'sales' ? 'Customer' : 'Supplier';
-    const lines = [
-        [title, 'Date', 'Txn #', partyHeader, 'Items', 'Total', 'Paid', 'Remaining'].join(',')
-    ];
+    const headerCols = [title, 'Date', 'Txn #', partyHeader, 'Items'];
+    if (includeQuantity) headerCols.push('Quantity');
+    headerCols.push('Total', 'Paid', 'Remaining');
+    const lines = [headerCols.join(',')];
 
     rows.forEach(row => {
-        lines.push([
+        const cols = [
             title,
             row.date,
             row.count,
             `"${row.parties.join(' | ').replace(/"/g, '""')}"`,
-            `"${getItemNames(row.items).replace(/"/g, '""')}"`,
+            `"${getItemNames(row.items).replace(/"/g, '""')}"`
+        ];
+        if (includeQuantity) cols.push(`"${getItemQuantitySummary(row.items).replace(/"/g, '""')}"`);
+        cols.push(
             formatAmount(row.total),
             formatAmount(row.paid),
             formatAmount(row.remaining)
-        ].join(','));
+        );
+        lines.push(cols.join(','));
     });
 
     return lines.join('\n');
@@ -708,8 +724,8 @@ const receiptDate = formatSiteDate(new Date());
     <body>
         ${renderReceiptBranding(title, receiptDate, [`Period: ${currentReportPeriod}`, `Printed: ${receiptDate}`])}
         <table>
-            <thead><tr><th>Date</th><th>Txn #</th><th>${type === 'sale' ? 'Customer' : 'Supplier'}</th><th>Items</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
-            <tbody>${rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('')}</tbody>
+            <thead><tr><th>Date</th><th>Txn #</th><th>${type === 'sale' ? 'Customer' : 'Supplier'}</th><th>Items</th><th>Quantity</th><th>Total</th><th>Paid</th><th>Remaining</th></tr></thead>
+            <tbody>${rows.map(row => `<tr><td>${row.date}</td><td>${row.count}</td><td>${row.parties.join(', ') || 'N/A'}</td><td>${getItemNames(row.items)}</td><td>${getItemQuantitySummary(row.items)}</td><td>${formatAmount(row.total)}</td><td>${formatAmount(row.paid)}</td><td>${formatAmount(row.remaining)}</td></tr>`).join('')}</tbody>
         </table>
     </body>
     </html>
@@ -817,8 +833,8 @@ async function exportTableData(key, format) {
         headers = ['ID', 'Date', 'Type', 'Party', 'Total', 'Paid', 'Remaining'];
         rows = data.map(r => [r.id, formatSiteDate(r.date), r.type, r.customer_name || r.company_name || 'N/A', r.total, r.paid, r.remaining]);
     } else if (key === 'report_sales' || key === 'report_purchases') {
-        headers = ['Date', 'Txn #', 'Party', 'Items', 'Total', 'Paid', 'Remaining'];
-        rows = data.map(r => [r.date, r.count, r.parties.join(' | '), getItemNames(r.items), r.total, r.paid, r.remaining]);
+        headers = ['Date', 'Txn #', 'Party', 'Items', 'Quantity', 'Total', 'Paid', 'Remaining'];
+        rows = data.map(r => [r.date, r.count, r.parties.join(' | '), getItemNames(r.items), getItemQuantitySummary(r.items), r.total, r.paid, r.remaining]);
     } else {
         headers = Object.keys(data[0]);
         rows = data.map(r => Object.values(r));
