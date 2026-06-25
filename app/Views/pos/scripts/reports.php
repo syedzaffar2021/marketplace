@@ -41,6 +41,7 @@ function renderReports() {
                         <div class="input-group input-group-sm">
                             <input type="date" class="form-control" id="reportDateFrom" onchange="loadReport(currentReportPeriod)">
                             <input type="date" class="form-control" id="reportDateTo" onchange="loadReport(currentReportPeriod)">
+                            <button class="btn btn-outline-secondary" type="button" onclick="clearReportDateRange()" title="Clear date range"><i class="fa fa-times"></i></button>
                         </div>
                     </div>
                 </div>
@@ -54,6 +55,14 @@ function renderReports() {
         return;
     }
 
+    loadReport(currentReportPeriod);
+}
+
+function clearReportDateRange() {
+    const fromEl = document.getElementById('reportDateFrom');
+    const toEl = document.getElementById('reportDateTo');
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
     loadReport(currentReportPeriod);
 }
 

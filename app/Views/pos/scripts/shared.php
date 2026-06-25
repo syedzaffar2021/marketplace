@@ -150,6 +150,24 @@ function handleDateRangeFilter(key, field, value) {
     renderCurrentPanel(true);
 }
 
+function clearDateRange(key) {
+    if (filterState[key]) {
+        delete filterState[key].date_from;
+        delete filterState[key].date_to;
+        if (Object.keys(filterState[key]).length === 0) {
+            delete filterState[key];
+        }
+    }
+    paginationState[key] = 1;
+    renderCurrentPanel(true);
+    setTimeout(() => {
+        const fromEl = document.getElementById(`date_from_${key}`);
+        const toEl = document.getElementById(`date_to_${key}`);
+        if (fromEl) fromEl.value = '';
+        if (toEl) toEl.value = '';
+    }, 0);
+}
+
 function canImport(key) {
     return ['products', 'companies', 'customers', 'bank_accounts'].includes(key);
 }
@@ -168,6 +186,7 @@ function renderTableControls(key) {
                     <input type="date" class="form-control" id="date_from_${key}" value="${fromDate}" onchange="handleDateRangeFilter('${key}', 'date_from', this.value)">
                     <span class="input-group-text">To</span>
                     <input type="date" class="form-control" id="date_to_${key}" value="${toDate}" onchange="handleDateRangeFilter('${key}', 'date_to', this.value)">
+                    <button class="btn btn-sm btn-outline-secondary" type="button" onclick="clearDateRange('${key}')" title="Clear dates"><i class="fa fa-times"></i></button>
                 </div>
                 ` : ''}
                 <div class="input-group input-group-sm" style="min-width: 220px;">
