@@ -60,6 +60,20 @@ class TransactionsController extends BasePosController
                 $builder->where('pos_transactions.pre_booking', (int) $preBooking);
             }
 
+            $dateFrom = trim((string) $this->request->getGet('date_from'));
+            $dateTo = trim((string) $this->request->getGet('date_to'));
+            $from = ($dateFrom !== '') ? strtotime($dateFrom) : false;
+            $to = ($dateTo !== '') ? strtotime($dateTo) : false;
+            if ($from !== false && $to !== false && $from > $to) {
+                [$from, $to] = [$to, $from];
+            }
+            if ($from !== false) {
+                $builder->where('pos_transactions.date >=', date('Y-m-d 00:00:00', $from));
+            }
+            if ($to !== false) {
+                $builder->where('pos_transactions.date <=', date('Y-m-d 23:59:59', $to));
+            }
+
             $search = trim((string) $this->request->getGet('search'));
             if ($search !== '') {
                 $builder->groupStart()

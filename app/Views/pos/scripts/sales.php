@@ -994,7 +994,9 @@ function escapeHtml(value) {
 }
 
 function generateReceiptHTML(data, type, date = null) {
-    const receiptDate = formatSiteDate(date ? date : new Date());
+    const receiptDate = type === 'sale'
+        ? formatSiteDateTime(date ? date : new Date())
+        : formatSiteDate(date ? date : new Date());
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
     const remarksLine = data.remarks ? `<p><strong>Notes:</strong> ${escapeHtml(data.remarks)}</p>` : '<p><strong>Notes:</strong></p>';

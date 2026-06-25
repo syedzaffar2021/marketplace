@@ -23,8 +23,14 @@ class ReportsController extends BasePosController
         $paymentBuilder = $db->table('pos_transactions')->where('type', 'payment_received');
         $tenantId = $this->tenantId();
 
+        $dateFrom = trim((string) $this->request->getGet('date_from'));
+        $dateTo = trim((string) $this->request->getGet('date_to'));
+        $hasCustomDateRange = $dateFrom !== '' || $dateTo !== '';
+
         foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
-            $this->transactionModel->applyPeriodFilter($builder, $period);
+            if (! $hasCustomDateRange) {
+                $this->transactionModel->applyPeriodFilter($builder, $period);
+            }
             if ($tenantId !== null) {
                 $builder->where('tenant_id', $tenantId);
             } else {
@@ -35,6 +41,21 @@ class ReportsController extends BasePosController
             }
             if ($companyId) {
                 $builder->where('company_id', $companyId);
+            }
+        }
+        $from = ($dateFrom !== '') ? strtotime($dateFrom) : false;
+        $to = ($dateTo !== '') ? strtotime($dateTo) : false;
+        if ($from !== false && $to !== false && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        if ($from !== false) {
+            foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
+                $builder->where('date >=', date('Y-m-d 00:00:00', $from));
+            }
+        }
+        if ($to !== false) {
+            foreach ([$saleBuilder, $purchaseBuilder, $paymentBuilder] as $builder) {
+                $builder->where('date <=', date('Y-m-d 23:59:59', $to));
             }
         }
 

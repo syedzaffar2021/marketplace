@@ -36,6 +36,13 @@ function renderReports() {
                             ${state.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}
                         </select>
                     </div>
+                    <div class="col-md-4">
+                        <label class="small text-muted">Filter by Date Range</label>
+                        <div class="input-group input-group-sm">
+                            <input type="date" class="form-control" id="reportDateFrom" onchange="loadReport(currentReportPeriod)">
+                            <input type="date" class="form-control" id="reportDateTo" onchange="loadReport(currentReportPeriod)">
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -77,11 +84,15 @@ async function loadReport(period) {
     const customerId = document.getElementById('reportCustomer')?.value || '';
     const companyId = document.getElementById('reportSupplier')?.value || '';
     const productId = document.getElementById('reportProduct')?.value || '';
+    const dateFrom = document.getElementById('reportDateFrom')?.value || '';
+    const dateTo = document.getElementById('reportDateTo')?.value || '';
     
     let url = `${apiUrl}/report/${period}?api=1`;
     if (customerId) url += `&customer_id=${customerId}`;
     if (companyId) url += `&company_id=${companyId}`;
     if (productId) url += `&product_id=${productId}`;
+    if (dateFrom) url += `&date_from=${dateFrom}`;
+    if (dateTo) url += `&date_to=${dateTo}`;
     
     const data = await fetch(url, { headers: { 'Accept': 'application/json' } }).then(response => response.json());
     const salesRows = buildGroupedRows(data.sale || [], 'sale');

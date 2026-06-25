@@ -134,38 +134,69 @@ function handleTableSearch(event, key) {
     }, 400);
 }
 
+function handleDateRangeFilter(key, field, value) {
+    if (!filterState[key]) {
+        filterState[key] = {};
+    }
+    if (value) {
+        filterState[key][field] = value;
+    } else {
+        delete filterState[key][field];
+        if (Object.keys(filterState[key]).length === 0) {
+            delete filterState[key];
+        }
+    }
+    paginationState[key] = 1;
+    renderCurrentPanel(true);
+}
+
 function canImport(key) {
     return ['products', 'companies', 'customers', 'bank_accounts'].includes(key);
 }
 
 function renderTableControls(key) {
     const term = searchState[key] || '';
+    const showDateRange = ['transactions', 'sale_list', 'purchase_list'].includes(key);
+    const fromDate = filterState[key]?.date_from || '';
+    const toDate = filterState[key]?.date_to || '';
     return `
-        <div class="d-flex justify-content-end align-items-center mb-2 gap-2">
-            <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="fa fa-file-export me-1"></i> Export
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'csv')"><i class="fa fa-file-csv me-2"></i>CSV</button></li>
-                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xls')"><i class="fa fa-file-excel me-2"></i>XLS</button></li>
-                    <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xlsx')"><i class="fa fa-file-excel me-2"></i>XLSX</button></li>
-                </ul>
+        <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-nowrap">
+            <div class="d-flex align-items-center gap-2 flex-nowrap">
+                ${showDateRange ? `
+                <div class="input-group input-group-sm" style="min-width: 320px;">
+                    <span class="input-group-text">From</span>
+                    <input type="date" class="form-control" id="date_from_${key}" value="${fromDate}" onchange="handleDateRangeFilter('${key}', 'date_from', this.value)">
+                    <span class="input-group-text">To</span>
+                    <input type="date" class="form-control" id="date_to_${key}" value="${toDate}" onchange="handleDateRangeFilter('${key}', 'date_to', this.value)">
+                </div>
+                ` : ''}
+                <div class="input-group input-group-sm" style="min-width: 220px;">
+                    <span class="input-group-text">Search:</span>
+                    <input type="text" id="search_${key}" class="form-control" placeholder="..." autocomplete="off" value="${term.replace(/"/g, '&quot;')}" oninput="handleTableSearch(event, '${key}')">
+                </div>
             </div>
-            ${canImport(key) ? `
-            <div class="dropdown">
-                <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="fa fa-file-import me-1"></i> Import
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li><button class="dropdown-item" type="button" onclick="importTableData('${key}')"><i class="fa fa-file-import me-2"></i>Choose File</button></li>
-                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="downloadImportTemplate('${key}')"><i class="fa fa-download me-2"></i>Download Template</a></li>
-                </ul>
-            </div>
-            ` : ''}
-            <div class="input-group input-group-sm" style="width: auto;">
-                <span class="input-group-text">Search:</span>
-                <input type="text" id="search_${key}" class="form-control" placeholder="..." autocomplete="off" value="${term.replace(/"/g, '&quot;')}" oninput="handleTableSearch(event, '${key}')">
+            <div class="d-flex align-items-center gap-2 flex-nowrap">
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fa fa-file-export me-1"></i> Export
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'csv')"><i class="fa fa-file-csv me-2"></i>CSV</button></li>
+                        <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xls')"><i class="fa fa-file-excel me-2"></i>XLS</button></li>
+                        <li><button class="dropdown-item" type="button" onclick="exportTableData('${key}', 'xlsx')"><i class="fa fa-file-excel me-2"></i>XLSX</button></li>
+                    </ul>
+                </div>
+                ${canImport(key) ? `
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fa fa-file-import me-1"></i> Import
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li><button class="dropdown-item" type="button" onclick="importTableData('${key}')"><i class="fa fa-file-import me-2"></i>Choose File</button></li>
+                        <li><a class="dropdown-item" href="javascript:void(0)" onclick="downloadImportTemplate('${key}')"><i class="fa fa-download me-2"></i>Download Template</a></li>
+                    </ul>
+                </div>
+                ` : ''}
             </div>
         </div>
     `;
@@ -201,6 +232,14 @@ function formatSiteDate(value) {
         case 'Y-m-d':
         default: return `${d}-${m}-${Y}`;
     }
+}
+
+function formatSiteDateTime(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
+    return `${formatSiteDate(value)} ${time}`;
 }
 
 function getSiteLogoUrl() {
