@@ -391,11 +391,28 @@ function togglePurchaseBankAccount() {
 }
 
 async function renderRestaurantSale() {
-    const groupedProducts = {
-        steel: state.products.filter(product => product.category === 'steel'),
-        cement: state.products.filter(product => product.category === 'cement'),
-        other: state.products.filter(product => product.category === 'other'),
-    };
+    const menuProducts = [...state.products].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const categories = [...new Set(menuProducts.map(product => (product.category || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
+    const tabDefinitions = [
+        { id: 'all', label: 'All Menu', products: menuProducts },
+        ...categories.map(category => ({
+            id: restaurantMenuTabId(category),
+            label: category,
+            products: menuProducts.filter(product => (product.category || '').trim() === category),
+        })),
+    ];
+    const renderRestaurantProductCard = (product) => `
+        <div class="col-4 col-md-3">
+            <div class="card h-100 text-center cursor-pointer product-card-btn border-primary shadow-sm hover-elevate transition-all" onclick="addRestaurantItem(${parseInt(product.id, 10) || 0})">
+                <div class="card-body p-2 d-flex flex-column justify-content-center align-items-center">
+                    ${product.image ? `<img src="${getProductImageUrl(product.image)}" class="img-fluid mb-2 rounded" style="max-height:60px; object-fit:cover;" alt="${escapeHtml(product.name || '')}">` : '<div class="mb-2 bg-light rounded d-flex align-items-center justify-content-center" style="width:100%; height:60px;"><i class="fa fa-utensils text-muted fs-4"></i></div>'}
+                    <h6 class="card-title text-truncate w-100 mb-1" style="font-size:0.8rem;" title="${escapeHtml(product.name || '')}">${escapeHtml(product.name || '')}</h6>
+                    <p class="card-text text-success fw-bold mb-0" style="font-size:0.85rem;">Rs${formatAmount(product.sale_rate)}</p>
+                </div>
+            </div>
+        </div>
+    `;
 
     document.getElementById('posContent').innerHTML = `
         <div class="row">
@@ -450,44 +467,20 @@ async function renderRestaurantSale() {
                 <div class="card h-100">
                     <div class="card-body p-3">
                         <ul class="nav nav-pills mb-3 nav-fill" id="menuTabs" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active fw-bold" id="tab-other" data-bs-toggle="tab" data-bs-target="#menu-other" type="button" role="tab">All Menu</button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link fw-bold" id="tab-steel" data-bs-toggle="tab" data-bs-target="#menu-steel" type="button" role="tab">Drinks & Addons</button>
-                            </li>
+                            ${tabDefinitions.map((tab, index) => `
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link ${index === 0 ? 'active' : ''} fw-bold" id="tab-${tab.id}" data-bs-toggle="tab" data-bs-target="#menu-${tab.id}" type="button" role="tab">${escapeHtml(tab.label)}</button>
+                                </li>
+                            `).join('')}
                         </ul>
                         <div class="tab-content" id="menuTabsContent">
-                            <div class="tab-pane fade show active" id="menu-other" role="tabpanel">
-                                <div class="row g-2">
-                                    ${groupedProducts.other.map(p => `
-                                    <div class="col-4 col-md-3">
-                                        <div class="card h-100 text-center cursor-pointer product-card-btn border-primary shadow-sm hover-elevate transition-all" onclick="addRestaurantItem(${p.id}, '${p.name}', '${p.category}', '${p.unit}', ${p.sale_rate})">
-                                            <div class="card-body p-2 d-flex flex-column justify-content-center align-items-center">
-                                                ${p.image ? `<img src="${getProductImageUrl(p.image)}" class="img-fluid mb-2 rounded" style="max-height:60px; object-fit:cover;" alt="${p.name}">` : '<div class="mb-2 bg-light rounded d-flex align-items-center justify-content-center" style="width:100%; height:60px;"><i class="fa fa-utensils text-muted fs-4"></i></div>'}
-                                                <h6 class="card-title text-truncate w-100 mb-1" style="font-size:0.8rem;" title="${p.name}">${p.name}</h6>
-                                                <p class="card-text text-success fw-bold mb-0" style="font-size:0.85rem;">Rs${p.sale_rate}</p>
-                                            </div>
-                                        </div>
+                            ${tabDefinitions.map((tab, index) => `
+                                <div class="tab-pane fade ${index === 0 ? 'show active' : ''}" id="menu-${tab.id}" role="tabpanel">
+                                    <div class="row g-2">
+                                        ${tab.products.map(renderRestaurantProductCard).join('') || '<p class="text-muted small">No menu items found.</p>'}
                                     </div>
-                                    `).join('') || '<p class="text-muted small">No menu items found.</p>'}
                                 </div>
-                            </div>
-                            <div class="tab-pane fade" id="menu-steel" role="tabpanel">
-                                <div class="row g-2">
-                                    ${groupedProducts.steel.map(p => `
-                                    <div class="col-4 col-md-3">
-                                        <div class="card h-100 text-center cursor-pointer product-card-btn border-info shadow-sm hover-elevate transition-all" onclick="addRestaurantItem(${p.id}, '${p.name}', '${p.category}', '${p.unit}', ${p.sale_rate})">
-                                            <div class="card-body p-2 d-flex flex-column justify-content-center align-items-center">
-                                                ${p.image ? `<img src="${getProductImageUrl(p.image)}" class="img-fluid mb-2 rounded" style="max-height:60px; object-fit:cover;" alt="${p.name}">` : '<div class="mb-2 bg-light rounded d-flex align-items-center justify-content-center" style="width:100%; height:60px;"><i class="fa fa-coffee text-muted fs-4"></i></div>'}
-                                                <h6 class="card-title text-truncate w-100 mb-1" style="font-size:0.8rem;" title="${p.name}">${p.name}</h6>
-                                                <p class="card-text text-success fw-bold mb-0" style="font-size:0.85rem;">Rs${p.sale_rate}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    `).join('') || '<p class="text-muted small">No items found.</p>'}
-                                </div>
-                            </div>
+                            `).join('')}
                         </div>
 
                     </div>
@@ -498,6 +491,15 @@ async function renderRestaurantSale() {
 
     renderSaleCart();
     calcRemaining();
+}
+
+function restaurantMenuTabId(category) {
+    const slug = String(category || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    return slug ? `cat-${slug}` : 'cat-uncategorized';
 }
 
 function addRestaurantItem(productId) {
