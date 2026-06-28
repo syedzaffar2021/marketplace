@@ -229,7 +229,23 @@ abstract class BasePosController extends BaseController
             }
 
             $unit = trim((string) ($rawItem['unit'] ?? $product['unit'] ?? ''));
+            $discountVisible = array_key_exists('is_discount_visible', $rawItem)
+                ? ! empty($rawItem['is_discount_visible'])
+                : ! empty($product['is_discount_visible']);
+            $taxVisible = array_key_exists('is_tax_visible', $rawItem)
+                ? ! empty($rawItem['is_tax_visible'])
+                : ! empty($product['is_tax_visible']);
+            $discountPercent = (float) ($rawItem['discount'] ?? ($product['discount'] ?? 0));
+            $taxPercent = (float) ($rawItem['tax'] ?? ($product['tax'] ?? 0));
             $lineTotal = (float) ($rawItem['total'] ?? ($quantity * $rate));
+
+            if ($type === 'sale') {
+                $subtotal = $quantity * $rate;
+                $discountAmount = $discountVisible ? ($subtotal * ($discountPercent / 100)) : 0.0;
+                $discountedSubtotal = $subtotal - $discountAmount;
+                $taxAmount = $taxVisible ? ($discountedSubtotal * ($taxPercent / 100)) : 0.0;
+                $lineTotal = max($discountedSubtotal + $taxAmount, 0.0);
+            }
 
             $items[] = [
                 'product_id' => $productId,
@@ -238,6 +254,10 @@ abstract class BasePosController extends BaseController
                 'quantity' => $quantity,
                 'unit' => $unit,
                 'rate' => $rate,
+                'discount' => $discountPercent,
+                'is_discount_visible' => $discountVisible ? 1 : 0,
+                'tax' => $taxPercent,
+                'is_tax_visible' => $taxVisible ? 1 : 0,
                 'total' => $lineTotal,
             ];
         }

@@ -450,6 +450,8 @@ async function savePurchasePaymentReceipt() {
 function generatePaymentReceiptHTML(data, date = null) {
 const receiptDate = formatSiteDate(date ? date : new Date());
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
+    const discountHeader = itemsShowDiscount(data.items) ? '<th>Discount %</th>' : '';
+    const taxHeader = itemsShowTax(data.items) ? '<th>Tax %</th>' : '';
     return `
     <html>
     <head>
@@ -467,7 +469,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         ${renderReceiptBranding('Payment Receipt', receiptDate)}
         <p><b>Customer: ${data.customer}</b></p>
         <table>
-            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
+            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th>${discountHeader}${taxHeader}<th>Total</th></tr>
             ${getItemsTableRows(data.items)}
         </table>
         <p class="total">Original Total: Rs ${formatAmount(data.total)}</p>
@@ -483,6 +485,8 @@ const receiptDate = formatSiteDate(date ? date : new Date());
 function generatePurchasePaymentReceiptHTML(data, date = null) {
 const receiptDate = formatSiteDate(date ? date : new Date());
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
+    const discountHeader = itemsShowDiscount(data.items) ? '<th>Discount %</th>' : '';
+    const taxHeader = itemsShowTax(data.items) ? '<th>Tax %</th>' : '';
     return `
     <html>
     <head>
@@ -500,7 +504,7 @@ const receiptDate = formatSiteDate(date ? date : new Date());
         ${renderReceiptBranding('Purchase Payment Receipt', receiptDate)}
         <p><b>Supplier: ${data.supplier}</b></p>
         <table>
-            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
+            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th>${discountHeader}${taxHeader}<th>Total</th></tr>
             ${getItemsTableRows(data.items)}
         </table>
         <p class="total">Original Total: Rs ${formatAmount(data.total)}</p>

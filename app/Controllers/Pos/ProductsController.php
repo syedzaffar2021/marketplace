@@ -30,6 +30,10 @@ class ProductsController extends BasePosController
                 'stock' => $this->optionalNumber($post['stock'] ?? null),
                 'cost_rate' => $this->optionalNumber($post['cost_rate'] ?? null),
                 'sale_rate' => $this->optionalNumber($post['sale_rate'] ?? null),
+                'discount' => $this->optionalNumber($post['discount'] ?? null),
+                'is_discount_visible' => ! empty($post['is_discount_visible']) ? 1 : 0,
+                'tax' => $this->optionalNumber($post['tax'] ?? null),
+                'is_tax_visible' => ! empty($post['is_tax_visible']) ? 1 : 0,
                 'image' => $imagePath,
             ];
 

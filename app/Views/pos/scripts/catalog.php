@@ -88,8 +88,8 @@ async function renderProducts() {
         <div>
                 ${renderTableControls('products')}
                 <table class="table table-sm">
-                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Public shop</th><th>Actions</th></tr></thead>
-                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${parseInt(product.show_on_storefront, 10) ? '<span class="badge bg-success">Listed</span>' : '<span class="text-muted">—</span>'}</td><td class="pos-table-actions text-nowrap">${can('pos.products.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} ${can('pos.products.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(showBarcodeImage ? 9 : 7, 'fa-box-open', 'No products yet', can('pos.products.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add product</button>' : '')}</tbody>
+                    <thead><tr><th style="cursor:pointer" onclick="handleSort('products', 'id')">ID ${getSortIcon('products', 'id')}</th>${showBarcodeImage ? `<th style="cursor:pointer" onclick="handleSort('products', 'barcode')">Barcode ${getSortIcon('products', 'barcode')}</th>` : ''}<th style="cursor:pointer" onclick="handleSort('products', 'name')">Name ${getSortIcon('products', 'name')}</th><th style="cursor:pointer" onclick="handleSort('products', 'category')">Category ${getSortIcon('products', 'category')}</th><th style="cursor:pointer" onclick="handleSort('products', 'stock')">Stock ${getSortIcon('products', 'stock')}</th><th style="cursor:pointer" onclick="handleSort('products', 'sale_rate')">Sale Rate ${getSortIcon('products', 'sale_rate')}</th><th>Discount %</th><th>Tax %</th>${showBarcodeImage ? '<th>Image</th>' : ''}<th>Public shop</th><th>Actions</th></tr></thead>
+                    <tbody>${result.data.map(product => `<tr><td>${product.id}</td>${showBarcodeImage ? `<td>${product.barcode || ''}</td>` : ''}<td>${product.name}</td><td>${product.category}</td><td>${product.stock}</td><td>${product.sale_rate}</td><td>${parseInt(product.is_discount_visible, 10) ? formatPercent(product.discount) : '<span class="text-muted">—</span>'}</td><td>${parseInt(product.is_tax_visible, 10) ? formatPercent(product.tax) : '<span class="text-muted">—</span>'}</td>${showBarcodeImage ? `<td>${product.image ? `<a href="${getProductImageUrl(product.image)}" target="_blank">View</a>` : ''}</td>` : ''}<td>${parseInt(product.show_on_storefront, 10) ? '<span class="badge bg-success">Listed</span>' : '<span class="text-muted">—</span>'}</td><td class="pos-table-actions text-nowrap">${can('pos.products.edit') ? `<button class="btn btn-primary btn-sm" onclick="loadProduct(${product.id})"><i class="fas fa-edit"></i>Edit</button>` : ''} ${can('pos.products.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteProduct(${product.id})"><i class="fa-solid fa-trash"></i>Del</button>` : ''}</td></tr>`).join('') || posEmptyRow(showBarcodeImage ? 11 : 9, 'fa-box-open', 'No products yet', can('pos.products.create') ? '<button type="button" class="btn btn-primary btn-sm" onclick="openProductForm()"><i class="fa fa-plus"></i> Add product</button>' : '')}</tbody>
                 </table>
                 ${buildPaginationHtml('products', result.pagination, result.data.length, 'products')}
         </div>
@@ -110,6 +110,22 @@ async function renderProducts() {
                             <div class="form-group mb-2"><label>Stock</label><input type="number" class="form-control" id="productStock" step="0.01" value="0"></div>
                             <div class="form-group mb-2"><label>Cost Rate</label><input type="number" class="form-control" id="productCost" step="0.01" value="0"></div>
                             <div class="form-group mb-2"><label>Sale Rate</label><input type="number" class="form-control" id="productSale" step="0.01" value="0"></div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group mb-2"><label>Discount %</label><input type="number" class="form-control" id="productDiscount" step="0.01" value="0"></div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="productDiscountVisible" value="1">
+                                        <label class="form-check-label" for="productDiscountVisible">Show discount on sale and print</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group mb-2"><label>Tax %</label><input type="number" class="form-control" id="productTax" step="0.01" value="0"></div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="productTaxVisible" value="1">
+                                        <label class="form-check-label" for="productTaxVisible">Show tax on sale and print</label>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="form-check mb-2">
                                 <input class="form-check-input" type="checkbox" id="productShowStorefront" value="1">
                                 <label class="form-check-label" for="productShowStorefront">Show on public shop</label>
@@ -451,6 +467,10 @@ async function saveProduct(event) {
     formData.set('stock', document.getElementById('productStock').value);
     formData.set('cost_rate', document.getElementById('productCost').value || '0');
     formData.set('sale_rate', document.getElementById('productSale').value);
+    formData.set('discount', document.getElementById('productDiscount').value || '0');
+    formData.set('is_discount_visible', document.getElementById('productDiscountVisible')?.checked ? '1' : '0');
+    formData.set('tax', document.getElementById('productTax').value || '0');
+    formData.set('is_tax_visible', document.getElementById('productTaxVisible')?.checked ? '1' : '0');
     formData.set('show_on_storefront', document.getElementById('productShowStorefront')?.checked ? '1' : '0');
 
     const imageFile = document.getElementById('productImage')?.files?.[0];
@@ -494,6 +514,10 @@ function loadProduct(id) {
     document.getElementById('productStock').value = product.stock;
     document.getElementById('productCost').value = product.cost_rate;
     document.getElementById('productSale').value = product.sale_rate;
+    document.getElementById('productDiscount').value = product.discount || 0;
+    document.getElementById('productDiscountVisible').checked = !!parseInt(product.is_discount_visible, 10);
+    document.getElementById('productTax').value = product.tax || 0;
+    document.getElementById('productTaxVisible').checked = !!parseInt(product.is_tax_visible, 10);
     if (document.getElementById('productShowStorefront')) {
         document.getElementById('productShowStorefront').checked = !!parseInt(product.show_on_storefront, 10);
     }

@@ -6,9 +6,20 @@ async function renderSale(type = 'sale') {
         if (editTx && editTx.items) {
             const items = JSON.parse(editTx.items);
             if (type === 'purchase') {
-                advanceCart = items;
+                advanceCart = items.map(normalizeItem);
             } else {
-                saleCart = items;
+                saleCart = items.map(item => {
+                    const normalized = normalizeItem(item);
+                    normalized.total = calculateItemPercentTotal(
+                        normalized.quantity,
+                        normalized.rate,
+                        normalized.discount,
+                        normalized.is_discount_visible,
+                        normalized.tax,
+                        normalized.is_tax_visible
+                    );
+                    return normalized;
+                });
             }
         }
     } else {
@@ -202,6 +213,20 @@ async function renderSale(type = 'sale') {
                         <div class="form-group mb-3">
                             <label>Rate</label>
                             <input type="number" class="form-control" id="saleRate" step="0.01" oninput="calcSaleLineTotal()">
+                        </div>
+                        <div class="row" id="saleProductCharges" style="display:none;">
+                            <div class="col-md-6" id="saleDiscountArea" style="display:none;">
+                                <div class="form-group mb-3">
+                                    <label>Discount</label>
+                                    <input type="text" class="form-control" id="saleDiscount" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6" id="saleTaxArea" style="display:none;">
+                                <div class="form-group mb-3">
+                                    <label>Tax</label>
+                                    <input type="text" class="form-control" id="saleTax" readonly>
+                                </div>
+                            </div>
                         </div>
                         <div class="form-group mb-3">
                             <label>Line Total</label>
@@ -509,7 +534,7 @@ function addRestaurantItem(productId) {
     const existing = saleCart.find(item => String(item.product_id) === String(product.id));
     if (existing) {
         existing.quantity += 1;
-        existing.total = existing.quantity * parseAmount(existing.rate);
+        existing.total = calculateItemPercentTotal(existing.quantity, existing.rate, existing.discount, existing.is_discount_visible, existing.tax, existing.is_tax_visible);
     } else {
         saleCart.push(normalizeItem({
             product_id: product.id,
@@ -518,12 +543,40 @@ function addRestaurantItem(productId) {
             quantity: 1,
             unit: product.unit,
             rate: product.sale_rate,
-            total: product.sale_rate
+            discount: product.discount,
+            is_discount_visible: product.is_discount_visible,
+            tax: product.tax,
+            is_tax_visible: product.is_tax_visible,
+            total: calculateItemPercentTotal(1, product.sale_rate, product.discount, product.is_discount_visible, product.tax, product.is_tax_visible)
         }));
     }
 
     renderSaleCart();
     updateSaleTotals();
+}
+
+function itemShowsDiscount(item) {
+    return parseInt(item?.is_discount_visible || 0, 10) === 1;
+}
+
+function itemShowsTax(item) {
+    return parseInt(item?.is_tax_visible || 0, 10) === 1;
+}
+
+function saleCartShowsDiscount() {
+    return saleCart.some(itemShowsDiscount);
+}
+
+function saleCartShowsTax() {
+    return saleCart.some(itemShowsTax);
+}
+
+function itemsShowDiscount(items) {
+    return items.some(itemShowsDiscount);
+}
+
+function itemsShowTax(items) {
+    return items.some(itemShowsTax);
 }
 
 function renderSaleCart() {
@@ -538,8 +591,8 @@ function renderSaleCart() {
     if (isRestaurantPos()) {
         container.innerHTML = `
             <table class="table table-sm">
-                <thead><tr><th>Item</th><th>Qty</th><th>Total</th><th>Action</th></tr></thead>
-                <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td><button class="btn btn-sm btn-light" onclick="decreaseSaleCartItem(${index})">-</button> <span class="mx-2">${formatAmount(item.quantity)}</span> <button class="btn btn-sm btn-light" onclick="increaseSaleCartItem(${index})">+</button></td><td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
+                <thead><tr><th>Item</th><th>Qty</th>${saleCartShowsDiscount() ? '<th>Discount %</th>' : ''}${saleCartShowsTax() ? '<th>Tax %</th>' : ''}<th>Total</th><th>Action</th></tr></thead>
+                <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td><button class="btn btn-sm btn-light" onclick="decreaseSaleCartItem(${index})">-</button> <span class="mx-2">${formatAmount(item.quantity)}</span> <button class="btn btn-sm btn-light" onclick="increaseSaleCartItem(${index})">+</button></td>${saleCartShowsDiscount() ? `<td>${itemShowsDiscount(item) ? formatPercent(item.discount) : ''}</td>` : ''}${saleCartShowsTax() ? `<td>${itemShowsTax(item) ? formatPercent(item.tax) : ''}</td>` : ''}<td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
             </table>
         `;
         return;
@@ -547,8 +600,8 @@ function renderSaleCart() {
 
     container.innerHTML = `
         <table class="table table-sm">
-            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th><th>Action</th></tr></thead>
-            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td><td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
+            <thead><tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th>${saleCartShowsDiscount() ? '<th>Discount %</th>' : ''}${saleCartShowsTax() ? '<th>Tax %</th>' : ''}<th>Total</th><th>Action</th></tr></thead>
+            <tbody>${saleCart.map((item, index) => `<tr><td>${item.product_name}</td><td>${formatAmount(item.quantity)}</td><td>${item.unit}</td><td>${formatAmount(item.rate)}</td>${saleCartShowsDiscount() ? `<td>${itemShowsDiscount(item) ? formatPercent(item.discount) : ''}</td>` : ''}${saleCartShowsTax() ? `<td>${itemShowsTax(item) ? formatPercent(item.tax) : ''}</td>` : ''}<td>${formatAmount(item.total)}</td><td><button class="btn btn-primary btn-sm" onclick="removeSaleItem(${index})"><i class="fa-solid fa-trash"></i>Remove</button></td></tr>`).join('')}</tbody>
         </table>
     `;
 }
@@ -581,7 +634,7 @@ function loadSaleProducts() {
     });
 
     select.innerHTML = products.length
-        ? products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}" data-barcode="${product.barcode || ''}">${product.name} - stock: ${formatAmount(product.stock)}</option>`).join('')
+        ? products.map(product => `<option value="${product.id}" data-rate="${product.sale_rate}" data-unit="${product.unit}" data-barcode="${product.barcode || ''}" data-discount="${product.discount || 0}" data-discount-visible="${parseInt(product.is_discount_visible || 0, 10) ? '1' : '0'}" data-tax="${product.tax || 0}" data-tax-visible="${parseInt(product.is_tax_visible || 0, 10) ? '1' : '0'}">${product.name} - stock: ${formatAmount(product.stock)}</option>`).join('')
         : '<option value="">No in-stock products</option>';
     updateSaleProductDetails();
 }
@@ -592,13 +645,31 @@ function updateSaleProductDetails() {
     if (!option) {
         document.getElementById('saleRate').value = '';
         document.getElementById('saleUnit').value = '';
+        updateSaleChargeFields(null);
         document.getElementById('saleLineTotal').value = '';
         return;
     }
 
     document.getElementById('saleRate').value = option.dataset.rate || '';
     document.getElementById('saleUnit').value = option.dataset.unit || '';
+    updateSaleChargeFields(option);
     calcSaleLineTotal();
+}
+
+function updateSaleChargeFields(option) {
+    const discountVisible = option?.dataset.discountVisible === '1';
+    const taxVisible = option?.dataset.taxVisible === '1';
+    const discountArea = document.getElementById('saleDiscountArea');
+    const taxArea = document.getElementById('saleTaxArea');
+    const chargesArea = document.getElementById('saleProductCharges');
+    const discountField = document.getElementById('saleDiscount');
+    const taxField = document.getElementById('saleTax');
+
+    if (discountField) discountField.value = discountVisible ? formatPercent(option?.dataset.discount || 0) : '';
+    if (taxField) taxField.value = taxVisible ? formatPercent(option?.dataset.tax || 0) : '';
+    if (discountArea) discountArea.style.display = discountVisible ? 'block' : 'none';
+    if (taxArea) taxArea.style.display = taxVisible ? 'block' : 'none';
+    if (chargesArea) chargesArea.style.display = (discountVisible || taxVisible) ? 'flex' : 'none';
 }
 
 function handleSaleBarcodeScan(event) {
@@ -632,7 +703,15 @@ function handleSaleBarcodeScan(event) {
 function calcSaleLineTotal() {
     const quantity = parseAmount(document.getElementById('saleQty')?.value);
     const rate = parseAmount(document.getElementById('saleRate')?.value);
-    const total = quantity * rate;
+    const product = getProduct(document.getElementById('saleProduct')?.value);
+    const total = calculateItemPercentTotal(
+        quantity,
+        rate,
+        product?.discount || 0,
+        product?.is_discount_visible || 0,
+        product?.tax || 0,
+        product?.is_tax_visible || 0
+    );
     const field = document.getElementById('saleLineTotal');
     if (field) field.value = total ? formatAmount(total) : '';
 }
@@ -660,7 +739,11 @@ function addSaleItem() {
         quantity,
         unit,
         rate,
-        total: quantity * rate
+        discount: product.discount,
+        is_discount_visible: product.is_discount_visible,
+        tax: product.tax,
+        is_tax_visible: product.is_tax_visible,
+        total: calculateItemPercentTotal(quantity, rate, product.discount, product.is_discount_visible, product.tax, product.is_tax_visible)
     }));
 
     document.getElementById('saleQty').value = '';
@@ -762,7 +845,7 @@ function increaseSaleCartItem(index) {
     const item = saleCart[index];
     if (!item) return;
     item.quantity += 1;
-    item.total = parseAmount(item.quantity) * parseAmount(item.rate);
+    item.total = calculateItemPercentTotal(item.quantity, item.rate, item.discount, item.is_discount_visible, item.tax, item.is_tax_visible);
     renderSaleCart();
     updateSaleTotals();
 }
@@ -771,7 +854,7 @@ function decreaseSaleCartItem(index) {
     const item = saleCart[index];
     if (!item) return;
     item.quantity = Math.max(1, parseAmount(item.quantity) - 1);
-    item.total = parseAmount(item.quantity) * parseAmount(item.rate);
+    item.total = calculateItemPercentTotal(item.quantity, item.rate, item.discount, item.is_discount_visible, item.tax, item.is_tax_visible);
     renderSaleCart();
     updateSaleTotals();
 }
@@ -999,6 +1082,8 @@ function generateReceiptHTML(data, type, date = null) {
     const receiptDate = type === 'sale'
         ? formatSiteDateTime(date ? date : new Date())
         : formatSiteDate(date ? date : new Date());
+    const discountHeader = itemsShowDiscount(data.items) ? '<th>Discount %</th>' : '';
+    const taxHeader = itemsShowTax(data.items) ? '<th>Tax %</th>' : '';
     const deliveryLine = type === 'purchase' ? `<p>Expected Delivery Date: ${data.delivery}</p>` : '';
     const paymentLine = `<p><strong>Payment Method:</strong> ${paymentMethodLabel(data.paymentMethod)}</p>`;
     const remarksLine = data.remarks ? `<p><strong>Notes:</strong> ${escapeHtml(data.remarks)}</p>` : '<p><strong>Notes:</strong></p>';
@@ -1021,7 +1106,7 @@ function generateReceiptHTML(data, type, date = null) {
         ${renderReceiptBranding(data.title, receiptDate)}
         <p><b>${data.partyLabel}: ${data.partyName}</b></p>
         <table>
-            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Total</th></tr>
+            <tr><th>Product</th><th>Qty</th><th>Unit</th><th>Rate</th>${discountHeader}${taxHeader}<th>Total</th></tr>
             ${getItemsTableRows(data.items)}
         </table>
         <p class="total">Total: Rs ${formatAmount(data.total)}</p>

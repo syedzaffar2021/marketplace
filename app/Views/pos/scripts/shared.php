@@ -230,6 +230,10 @@ function formatAmount(value) {
     return parseAmount(value).toFixed(2);
 }
 
+function formatPercent(value) {
+    return `${formatAmount(value)}%`;
+}
+
 function formatSiteDate(value) {
     if (!value) return '';
     const date = new Date(value);
@@ -525,7 +529,14 @@ function normalizeItem(item) {
     const product = getProduct(item.product_id);
     const quantity = parseAmount(item.quantity);
     const rate = parseAmount(item.rate);
-    const total = parseAmount(item.total || (quantity * rate));
+    const discount = parseAmount(item.discount ?? product?.discount ?? 0);
+    const isDiscountVisible = parseInt(item.is_discount_visible ?? product?.is_discount_visible ?? 0, 10) ? 1 : 0;
+    const tax = parseAmount(item.tax ?? product?.tax ?? 0);
+    const isTaxVisible = parseInt(item.is_tax_visible ?? product?.is_tax_visible ?? 0, 10) ? 1 : 0;
+    const calculatedTotal = calculateItemPercentTotal(quantity, rate, discount, isDiscountVisible, tax, isTaxVisible);
+    const total = item.total === undefined || item.total === null || item.total === ''
+        ? calculatedTotal
+        : parseAmount(item.total);
 
     return {
         product_id: item.product_id,
@@ -534,8 +545,21 @@ function normalizeItem(item) {
         quantity,
         unit: item.unit || product?.unit || '',
         rate,
+        discount,
+        is_discount_visible: isDiscountVisible,
+        tax,
+        is_tax_visible: isTaxVisible,
         total
     };
+}
+
+function calculateItemPercentTotal(quantity, rate, discountPercent = 0, discountVisible = 0, taxPercent = 0, taxVisible = 0) {
+    const subtotal = parseAmount(quantity) * parseAmount(rate);
+    const discountAmount = parseInt(discountVisible || 0, 10) ? subtotal * (parseAmount(discountPercent) / 100) : 0;
+    const discountedSubtotal = subtotal - discountAmount;
+    const taxAmount = parseInt(taxVisible || 0, 10) ? discountedSubtotal * (parseAmount(taxPercent) / 100) : 0;
+
+    return Math.max(discountedSubtotal + taxAmount, 0);
 }
 
 function getTransactionItems(tx) {
@@ -603,13 +627,42 @@ function getItemHistorySummary(items) {
     }).join('');
 }
 
+function itemShowsDiscount(item) {
+    return parseInt(item?.is_discount_visible || 0, 10) === 1;
+}
+
+function itemShowsTax(item) {
+    return parseInt(item?.is_tax_visible || 0, 10) === 1;
+}
+
+function saleCartShowsDiscount() {
+    return saleCart.some(itemShowsDiscount);
+}
+
+function saleCartShowsTax() {
+    return saleCart.some(itemShowsTax);
+}
+
+function itemsShowDiscount(items) {
+    return items.some(itemShowsDiscount);
+}
+
+function itemsShowTax(items) {
+    return items.some(itemShowsTax);
+}
+
 function getItemsTableRows(items) {
+    const showDiscount = itemsShowDiscount(items);
+    const showTax = itemsShowTax(items);
+
     return items.map(item => `
         <tr>
             <td>${item.product_name}</td>
             <td>${formatAmount(item.quantity)}</td>
             <td>${item.unit}</td>
             <td>${formatAmount(item.rate)}</td>
+            ${showDiscount ? `<td>${itemShowsDiscount(item) ? formatPercent(item.discount) : ''}</td>` : ''}
+            ${showTax ? `<td>${itemShowsTax(item) ? formatPercent(item.tax) : ''}</td>` : ''}
             <td>${formatAmount(item.total)}</td>
         </tr>
     `).join('');
