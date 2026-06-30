@@ -268,7 +268,7 @@ class Shop extends BaseController
     {
         $tenantId = $this->tenantId();
 
-        if ($this->request->getMethod() !== 'post') {
+        if (! $this->request->is('post')) {
             return redirect()->to(site_url('shop/' . rawurlencode($slug)));
         }
 

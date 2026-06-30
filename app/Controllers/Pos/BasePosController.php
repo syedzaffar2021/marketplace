@@ -152,8 +152,14 @@ abstract class BasePosController extends BaseController
         $direction = strtoupper((string) ($this->request->getGet('sortDir') ?: $defaultDirection)) === 'ASC' ? 'ASC' : 'DESC';
 
         $total = (clone $builder)->countAllResults();
+        
+        $builder->orderBy($orderBy, $direction);
+        if ($orderBy === 'pos_transactions.date' || $orderBy === 'date') {
+            $idField = ($orderBy === 'pos_transactions.date') ? 'pos_transactions.id' : 'id';
+            $builder->orderBy($idField, $direction);
+        }
+
         $rows = $builder
-            ->orderBy($orderBy, $direction)
             ->get($perPage, $offset)
             ->getResultArray();
 

@@ -15,7 +15,7 @@ async function renderTransactions() {
                 const editBtn = (isSale ? can('pos.sale.edit') : can('pos.purchase.edit'))
                     ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, '${tx.type}')"><i class="fa-solid fa-edit"></i></button>`
                     : '';
-                const storefrontBadge = tx.storefront_order ? '<span class="badge bg-success">Storefront</span> ' : '';
+                const storefrontBadge = parseInt(tx.storefront_order, 10) ? '<span class="badge bg-success">Online</span> ' : '';
                 return `<tr><td>${formatSiteDate(tx.date)}</td><td>${storefrontBadge}${party}<br>${deliveryInfo}</td><td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td><td>${getItemNames(getTransactionItems(tx))}</td><td>${formatAmount(tx.quantity)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td><button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i></button> ${editBtn} ${deleteBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="9">No transactions found</td></tr>'}</tbody>
         </table>
@@ -27,14 +27,8 @@ async function renderSalesList() {
     const result = await fetchServerPage('/transactions?type=sale', 'sale_list');
     const preBookingOnly = !!(filterState['sale_list'] && filterState['sale_list'].pre_booking);
 
-    // Sort by pre-booking status (pending first)
-    const sortedData = result.data.sort((a, b) => {
-        if (a.pre_booking === b.pre_booking) return 0;
-        return a.pre_booking ? -1 : 1;
-    });
-
     // Filter if pre-booking only
-    const filteredData = preBookingOnly ? sortedData.filter(tx => tx.pre_booking) : sortedData;
+    const filteredData = preBookingOnly ? result.data.filter(tx => parseInt(tx.pre_booking, 10) === 1) : result.data;
 
     document.getElementById('posContent').innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -61,7 +55,8 @@ async function renderSalesList() {
                 }
                 const delBtn = can('pos.sale.delete') ? `<button class="btn btn-primary btn-sm" onclick="deleteTransaction(${tx.id}, 'sales-list')"><i class="fa-solid fa-trash"></i>Del</button>` : '';
                 const editBtn = can('pos.sale.edit') ? `<button class="btn btn-warning btn-sm" onclick="editTransaction(${tx.id}, 'sale')"><i class="fa-solid fa-edit"></i>Edit</button>` : '';
-                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
+                const storefrontBadge = parseInt(tx.storefront_order, 10) ? '<span class="badge bg-success">Online</span> ' : '';
+                return `<tr><td>${formatSiteDate(tx.date)}</td><td>${storefrontBadge}${tx.customer_name || getCustomer(tx.customer_id)?.name || 'Walk-in'}</td><td>${getItemNames(items)}</td><td>${formatAmount(tx.total)}</td><td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td><td>${formatAmount(tx.remaining)}</td><td>${deliveryBadge}</td><td>${completeBtn}<button class="btn btn-primary btn-sm" onclick="printTransaction(${tx.id})"><i class="fa-solid fa-print"></i>Print</button> ${editBtn} ${delBtn}</td></tr>`;
             }).join('') || '<tr><td colspan="8">No sales found</td></tr>'}</tbody>
         </table>
         ${buildPaginationHtml('sale_list', result.pagination, filteredData.length, 'sales')}
