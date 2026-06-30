@@ -18,6 +18,7 @@ $routes->post('shop/(:segment)/cart/remove', 'Shop::removeFromCart/$1');
 $routes->post('shop/(:segment)/cart/clear', 'Shop::clearCart/$1');
 $routes->get('shop/(:segment)/product/(:num)', 'Shop::product/$1/$2');
 $routes->post('shop/(:segment)/checkout', 'Shop::checkout/$1');
+$routes->get('shop/(:segment)/order/(:num)', 'Shop::orderStatus/$1/$2');
 $routes->get('shop/(:segment)/img/(:segment)', 'Shop::image/$1/$2');
 //$routes->get('assets/(.*)', 'AssetController::serve/$1');
 

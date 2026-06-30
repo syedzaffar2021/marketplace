@@ -2,37 +2,67 @@
 
 namespace App\Controllers;
 
-use App\Models\CustomerModel;
 use App\Models\PosTransactionModel;
-use App\Models\ProductModel;
+use App\Services\CartService;
+use App\Services\CheckoutService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Public read-only catalog for a tenant (no session).
+ * Public-facing storefront controller for a tenant.
+ *
+ * Tenant resolution + storefront-enabled checks are handled by
+ * the ShopTenantFilter middleware — every method here can trust
+ * that $this->request->tenant, ->tenantId, ->shopPrefs are set.
  */
 class Shop extends BaseController
 {
+    protected CartService     $cartService;
+    protected CheckoutService $checkoutService;
+
+    public function __construct()
+    {
+        $this->cartService     = new CartService();
+        $this->checkoutService = new CheckoutService();
+    }
+
+    // ─── Helpers to access middleware-injected data ───
+
+    private function tenant(): array
+    {
+        return $this->request->tenant;
+    }
+
+    private function tenantId(): int
+    {
+        return $this->request->tenantId;
+    }
+
+    private function prefs(): array
+    {
+        return $this->request->shopPrefs;
+    }
+
+    private function slug(): string
+    {
+        return (string) ($this->tenant()['slug'] ?? '');
+    }
+
+    // ================================================================
+    //  Catalog listing
+    // ================================================================
+
     public function index(string $slug): ResponseInterface|string
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $prefs     = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $db = db_connect();
+        $tenantId = $this->tenantId();
+        $db       = db_connect();
 
         $q        = trim((string) $this->request->getGet('q'));
         $category = trim((string) $this->request->getGet('category'));
         $filter   = trim((string) $this->request->getGet('filter'));
         $sort     = strtolower(trim((string) $this->request->getGet('sort')));
-        $sortDir  = $sort === 'name_desc' ? 'DESC' : 'ASC';
+        $page     = max(1, (int) $this->request->getGet('page'));
+        $perPage  = 24;
 
         $builder = $db->table('products')
             ->where('tenant_id', $tenantId)
@@ -54,15 +84,32 @@ class Shop extends BaseController
             }
         } elseif ($filter === 'views') {
             $builder->where('view_count >', 0);
+        } elseif ($filter === 'new') {
+            $builder->orderBy('created_at', 'DESC');
         }
 
+        // Count total before pagination
+        $totalProducts = $builder->countAllResults(false);
+        $totalPages    = max(1, (int) ceil($totalProducts / $perPage));
+        $page          = min($page, $totalPages);
+
+        // Sorting
         if ($filter === 'views') {
             $builder->orderBy('view_count', 'DESC')->orderBy('name', 'ASC');
-        } else {
-            $builder->orderBy('name', $sortDir);
+        } elseif ($sort === 'price_asc') {
+            $builder->orderBy('sale_rate', 'ASC');
+        } elseif ($sort === 'price_desc') {
+            $builder->orderBy('sale_rate', 'DESC');
+        } elseif ($sort === 'name_desc') {
+            $builder->orderBy('name', 'DESC');
+        } elseif ($filter !== 'new') {
+            $builder->orderBy('name', 'ASC');
         }
 
-        $products = $builder->get(200)->getResultArray();
+        $products = $builder
+            ->limit($perPage, ($page - 1) * $perPage)
+            ->get()
+            ->getResultArray();
 
         $categories = $db->table('products')
             ->select('category')
@@ -75,43 +122,36 @@ class Shop extends BaseController
             ->get()
             ->getResultArray();
 
-        $cart = $this->getCart($tenantId);
-        $cartByProduct = [];
-        foreach ($cart as $item) {
-            $cartByProduct[(int) ($item['product_id'] ?? 0)] = $item;
-        }
-
         $data = [
-            'title'      => ($tenant['name'] ?? 'Store') . ' · Catalog',
-            'tenant'     => $tenant,
-            'prefs'      => $prefs,
-            'products'   => $products,
-            'categories' => array_values(array_filter(array_column($categories, 'category'))),
-            'q'          => $q,
-            'category'   => $category,
-            'filter'     => $filter,
-            'sort'       => $sort,
-            'cartCount'  => $this->cartSummary($cart)['count'],
-            'cartByProduct' => $cartByProduct,
+            'title'         => ($this->tenant()['name'] ?? 'Store') . ' · Catalog',
+            'metaDesc'      => 'Browse ' . ($this->tenant()['name'] ?? 'our') . ' catalog of construction materials and supplies. Fast delivery, competitive prices.',
+            'tenant'        => $this->tenant(),
+            'prefs'         => $this->prefs(),
+            'products'      => $products,
+            'categories'    => array_values(array_filter(array_column($categories, 'category'))),
+            'q'             => $q,
+            'category'      => $category,
+            'filter'        => $filter,
+            'sort'          => $sort,
+            'page'          => $page,
+            'totalPages'    => $totalPages,
+            'totalProducts' => $totalProducts,
+            'cartCount'     => $this->cartService->summary($tenantId)['count'],
+            'cartByProduct' => $this->cartService->indexByProduct($tenantId),
         ];
 
         return view('shop/index', $data);
     }
 
+    // ================================================================
+    //  Product detail
+    // ================================================================
+
     public function product(string $slug, int $id): ResponseInterface|string
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+        $tenantId = $this->tenantId();
+        $db       = db_connect();
 
-        $tenantId = (int) $tenant['id'];
-        $prefs    = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $db = db_connect();
         $row = $db->table('products')
             ->where('tenant_id', $tenantId)
             ->where('show_on_storefront', 1)
@@ -128,62 +168,47 @@ class Shop extends BaseController
         $initialQuantity = max(1, (int) $this->request->getGet('quantity'));
 
         return view('shop/product', [
-            'title'   => ($row['name'] ?? 'Product') . ' · ' . ($tenant['name'] ?? ''),
-            'tenant'  => $tenant,
-            'prefs'   => $prefs,
-            'product' => $row,
-            'cartCount' => $this->cartSummary($this->getCart($tenantId))['count'],
+            'title'           => ($row['name'] ?? 'Product') . ' · ' . ($this->tenant()['name'] ?? ''),
+            'metaDesc'        => ($row['name'] ?? 'Product') . ' — ' . ($row['category'] ?? '') . '. Rs. ' . number_format((float) ($row['sale_rate'] ?? 0)) . ' per ' . ($row['unit'] ?? 'unit') . '.',
+            'tenant'          => $this->tenant(),
+            'prefs'           => $this->prefs(),
+            'product'         => $row,
+            'cartCount'       => $this->cartService->summary($tenantId)['count'],
             'initialQuantity' => $initialQuantity,
         ]);
     }
 
+    // ================================================================
+    //  Cart CRUD (AJAX-aware — returns JSON when X-Requested-With is set)
+    // ================================================================
+
     public function cart(string $slug): ResponseInterface|string
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $prefs    = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $cart = $this->getCart($tenantId);
+        $tenantId = $this->tenantId();
+        $cart     = $this->cartService->get($tenantId);
 
         return view('shop/cart', [
-            'title' => ($tenant['name'] ?? 'Store') . ' · Cart',
-            'tenant' => $tenant,
-            'prefs' => $prefs,
-            'cart' => $cart,
-            'cartSummary' => $this->cartSummary($cart),
+            'title'       => ($this->tenant()['name'] ?? 'Store') . ' · Cart',
+            'metaDesc'    => 'Your shopping cart at ' . ($this->tenant()['name'] ?? 'our store') . '.',
+            'tenant'      => $this->tenant(),
+            'prefs'       => $this->prefs(),
+            'cart'        => $cart,
+            'cartSummary' => $this->cartService->summarize($cart),
         ]);
     }
 
     public function addToCart(string $slug): ResponseInterface
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $prefs    = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $post = $this->request->getPost();
+        $tenantId  = $this->tenantId();
+        $post      = $this->request->getPost();
         $productId = (int) ($post['product_id'] ?? 0);
-        $quantity = max(1, (float) ($post['quantity'] ?? 1));
+        $quantity  = max(1, (float) ($post['quantity'] ?? 1));
 
         if ($productId === 0) {
-            return redirect()->back()->with('cartError', 'Invalid product selected.');
+            return $this->cartResponse(false, 'Invalid product selected.');
         }
 
-        $db = db_connect();
-        $product = $db->table('products')
+        $product = db_connect()->table('products')
             ->where('tenant_id', $tenantId)
             ->where('show_on_storefront', 1)
             ->where('id', $productId)
@@ -191,326 +216,170 @@ class Shop extends BaseController
             ->getRowArray();
 
         if (! $product) {
-            return redirect()->back()->with('cartError', 'Product not available for storefront cart.');
+            return $this->cartResponse(false, 'Product not available.');
         }
 
-        $cart = $this->getCart($tenantId);
-        $index = $this->findCartItemIndex($cart, $productId);
-
-        if ($index !== null) {
-            $cart[$index]['quantity'] += $quantity;
-            $cart[$index]['total'] = $cart[$index]['quantity'] * $cart[$index]['rate'];
-        } else {
-            $cart[] = [
-                'product_id' => $productId,
-                'name' => $product['name'],
-                'unit' => $product['unit'],
-                'quantity' => $quantity,
-                'rate' => (float) $product['sale_rate'],
-                'total' => $quantity * (float) $product['sale_rate'],
-            ];
-        }
-
-        $this->saveCart($tenantId, $cart);
+        $this->cartService->add($tenantId, $product, $quantity);
 
         $buyNow = (bool) ($post['buy_now'] ?? false);
         if ($buyNow) {
-            return redirect()->to(site_url('shop/' . rawurlencode($slug) . '/cart'))->with('cartSuccess', 'Product added to cart.');
+            return $this->cartResponse(true, 'Product added to cart.', site_url('shop/' . rawurlencode($slug) . '/cart'));
         }
 
-        return redirect()->back()->with('cartSuccess', 'Product added to cart.');
+        return $this->cartResponse(true, 'Product added to cart.');
     }
 
     public function updateCart(string $slug): ResponseInterface
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $post = $this->request->getPost();
+        $tenantId  = $this->tenantId();
+        $post      = $this->request->getPost();
         $productId = (int) ($post['product_id'] ?? 0);
-        $quantity = max(0, (int) ($post['quantity'] ?? 0));
+        $quantity  = max(0, (int) ($post['quantity'] ?? 0));
 
-        $cart = $this->getCart($tenantId);
-        $index = $this->findCartItemIndex($cart, $productId);
-
-        if ($index === null) {
-            return redirect()->back()->with('cartError', 'Product not found in cart.');
+        if (! $this->cartService->update($tenantId, $productId, $quantity)) {
+            return $this->cartResponse(false, 'Product not found in cart.');
         }
 
-        if ($quantity <= 0) {
-            array_splice($cart, $index, 1);
-        } else {
-            $cart[$index]['quantity'] = $quantity;
-            $cart[$index]['total'] = $quantity * $cart[$index]['rate'];
-        }
-
-        $this->saveCart($tenantId, $cart);
-
-        return redirect()->back()->with('cartSuccess', 'Cart updated successfully.');
+        return $this->cartResponse(true, 'Cart updated successfully.');
     }
 
     public function removeFromCart(string $slug): ResponseInterface
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+        $tenantId  = $this->tenantId();
+        $productId = (int) ($this->request->getPost('product_id') ?? 0);
 
-        $tenantId = (int) $tenant['id'];
-        $post = $this->request->getPost();
-        $productId = (int) ($post['product_id'] ?? 0);
+        $this->cartService->remove($tenantId, $productId);
 
-        $cart = $this->getCart($tenantId);
-        $cart = array_values(array_filter($cart, static fn ($item) => (int) ($item['product_id'] ?? 0) !== $productId));
-        $this->saveCart($tenantId, $cart);
-
-        return redirect()->back()->with('cartSuccess', 'Item removed from cart.');
+        return $this->cartResponse(true, 'Item removed from cart.');
     }
 
     public function clearCart(string $slug): ResponseInterface
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+        $this->cartService->clear($this->tenantId());
 
-        $tenantId = (int) $tenant['id'];
-        $this->saveCart($tenantId, []);
-
-        return redirect()->back()->with('cartSuccess', 'Cart cleared.');
+        return $this->cartResponse(true, 'Cart cleared.');
     }
+
+    // ================================================================
+    //  Checkout
+    // ================================================================
 
     public function checkout(string $slug): ResponseInterface|string
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $prefs    = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+        $tenantId = $this->tenantId();
 
         if ($this->request->getMethod() !== 'post') {
             return redirect()->to(site_url('shop/' . rawurlencode($slug)));
         }
 
         $post = $this->request->getPost();
-        $cart = $this->getCart($tenantId);
-        $directProductId = (int) ($post['product_id'] ?? 0);
-        $directQuantity = max(1, (float) ($post['quantity'] ?? 1));
-        $customerName = trim((string) ($post['customer_name'] ?? ''));
-        $customerMobile = trim((string) ($post['customer_mobile'] ?? ''));
-        $customerPhone = trim((string) ($post['customer_phone'] ?? ''));
-        $customerAddress = trim((string) ($post['customer_address'] ?? ''));
-        $paymentMethod = in_array($post['payment_method'] ?? 'cash', ['cash', 'bank'], true)
-            ? $post['payment_method']
-            : 'cash';
 
-        if ($customerName === '' || $customerMobile === '' || $customerAddress === '') {
-            return redirect()->back()->withInput()->with('checkoutError', 'Please complete buyer name, mobile, and address.');
-        }
-
-        $db = db_connect();
-        $items = [];
-        $orderTotal = 0.0;
-        $firstProduct = null;
-
-        if ($directProductId > 0) {
-            $product = $db->table('products')
-                ->where('tenant_id', $tenantId)
-                ->where('show_on_storefront', 1)
-                ->where('id', $directProductId)
-                ->get(1)
-                ->getRowArray();
-
-            if (! $product) {
-                throw PageNotFoundException::forPageNotFound();
-            }
-
-            $items[] = [
-                'product_id' => $directProductId,
-                'name' => $product['name'],
-                'unit' => $product['unit'],
-                'quantity' => $directQuantity,
-                'rate' => (float) $product['sale_rate'],
-                'total' => $directQuantity * (float) $product['sale_rate'],
-            ];
-            $orderTotal = $items[0]['total'];
-            $firstProduct = $product;
-        } else {
-            if (empty($cart)) {
-                return redirect()->back()->with('checkoutError', 'Your cart is empty. Add items before checkout.');
-            }
-
-            foreach ($cart as $item) {
-                $product = $db->table('products')
-                    ->where('tenant_id', $tenantId)
-                    ->where('show_on_storefront', 1)
-                    ->where('id', (int) ($item['product_id'] ?? 0))
-                    ->get(1)
-                    ->getRowArray();
-
-                if (! $product) {
-                    continue;
-                }
-
-                $items[] = [
-                    'product_id' => (int) $item['product_id'],
-                    'name' => $product['name'],
-                    'unit' => $product['unit'],
-                    'quantity' => (float) ($item['quantity'] ?? 0),
-                    'rate' => (float) $product['sale_rate'],
-                    'total' => (float) ($item['quantity'] ?? 0) * (float) $product['sale_rate'],
-                ];
-                $orderTotal += $items[count($items) - 1]['total'];
-
-                if ($firstProduct === null) {
-                    $firstProduct = $product;
-                }
-            }
-
-            if (empty($items)) {
-                return redirect()->back()->with('checkoutError', 'Your cart items are unavailable.');
-            }
-        }
-
-        $customerModel = new CustomerModel();
-        $customer = $customerModel->where('tenant_id', $tenantId)
-            ->where('mobile', $customerMobile)
-            ->first();
-
-        if ($customer) {
-            $customerId = $customer['id'];
-            if ($customerName !== $customer['name']) {
-                $customerModel->update($customerId, ['name' => $customerName]);
-            }
-            $customerModel->updateBalance($customerId, $orderTotal, 0);
-        } else {
-            $customerModel->insert([
-                'tenant_id' => $tenantId,
-                'name' => $customerName,
-                'mobile' => $customerMobile,
-                'total_purchases' => $orderTotal,
-                'total_paid' => 0,
-                'balance' => $orderTotal,
-            ]);
-            $customerId = (int) $customerModel->getInsertID();
-        }
-
-        $transactionModel = new PosTransactionModel();
-        $transactionModel->insert([
-            'tenant_id' => $tenantId,
-            'type' => 'sale',
-            'product_id' => (int) ($items[0]['product_id'] ?? 0),
-            'customer_id' => $customerId,
-            'quantity' => array_reduce($items, static fn (float $carry, array $item): float => $carry + (float) ($item['quantity'] ?? 0), 0.0),
-            'unit' => $firstProduct['unit'] ?? null,
-            'rate' => (float) ($items[0]['rate'] ?? 0),
-            'items' => json_encode($items),
-            'total' => $orderTotal,
-            'paid' => 0,
-            'remaining' => $orderTotal,
-            'payment_method' => $paymentMethod,
-            'delivery_status' => 'pending',
-            'storefront_order' => 1,
-            'pre_booking' => 1,
-            'remarks' => json_encode([
-                'customer_phone' => $customerPhone,
-                'customer_address' => $customerAddress,
-                'payment_note' => $paymentMethod === 'bank' ? 'Bank transfer requested' : 'Cash on delivery requested',
-            ]),
-            'date' => date('Y-m-d H:i:s'),
+        // ── Validation ──
+        $validation = service('validation');
+        $validation->setRules([
+            'customer_name'   => 'required|min_length[2]|max_length[100]',
+            'customer_mobile' => 'required|min_length[10]|max_length[15]|regex_match[/^[0-9+\-\s]+$/]',
+            'customer_address'=> 'required|min_length[5]|max_length[500]',
+            'payment_method'  => 'required|in_list[cash,bank]',
         ]);
 
-        $productModel = new ProductModel();
-        foreach ($items as $item) {
-            if (! empty($item['product_id'])) {
-                $productModel->adjustStock((int) $item['product_id'], -(float) ($item['quantity'] ?? 0));
-            }
+        if (! $validation->withRequest($this->request)->run()) {
+            return redirect()->back()->withInput()->with('checkoutError', implode(' ', $validation->getErrors()));
         }
 
-        $orderId = $transactionModel->getInsertID();
-        $this->saveCart($tenantId, []);
+        $buyer = [
+            'customer_name'    => trim((string) ($post['customer_name'] ?? '')),
+            'customer_mobile'  => trim((string) ($post['customer_mobile'] ?? '')),
+            'customer_phone'   => trim((string) ($post['customer_phone'] ?? '')),
+            'customer_address' => trim((string) ($post['customer_address'] ?? '')),
+            'payment_method'   => in_array($post['payment_method'] ?? 'cash', ['cash', 'bank'], true)
+                ? $post['payment_method']
+                : 'cash',
+        ];
+
+        $directProductId = (int) ($post['product_id'] ?? 0);
+        $directQuantity  = max(1, (float) ($post['quantity'] ?? 1));
+        $cart            = $this->cartService->get($tenantId);
+
+        $result = $this->checkoutService->process(
+            $tenantId,
+            $buyer,
+            $cart,
+            $directProductId > 0 ? $directProductId : null,
+            $directQuantity,
+        );
+
+        if (! $result['success']) {
+            return redirect()->back()->withInput()->with('checkoutError', $result['error']);
+        }
+
+        // Clear cart after successful checkout
+        $this->cartService->clear($tenantId);
 
         return view('shop/checkout_success', [
-            'title' => 'Order confirmation · ' . ($tenant['name'] ?? 'Store'),
-            'tenant' => $tenant,
-            'prefs' => $prefs,
-            'orderId' => $orderId,
-            'paymentMethod' => $paymentMethod,
-            'customerName' => $customerName,
-            'customerMobile' => $customerMobile,
-            'customerPhone' => $customerPhone,
-            'customerAddress' => $customerAddress,
-            'orderItems' => $items,
-            'orderTotal' => $orderTotal,
+            'title'           => 'Order confirmation · ' . ($this->tenant()['name'] ?? 'Store'),
+            'metaDesc'        => 'Your order has been placed successfully.',
+            'tenant'          => $this->tenant(),
+            'prefs'           => $this->prefs(),
+            'orderId'         => $result['orderId'],
+            'paymentMethod'   => $buyer['payment_method'],
+            'customerName'    => $buyer['customer_name'],
+            'customerMobile'  => $buyer['customer_mobile'],
+            'customerPhone'   => $buyer['customer_phone'],
+            'customerAddress' => $buyer['customer_address'],
+            'orderItems'      => $result['items'],
+            'orderTotal'      => $result['total'],
+            'firstProduct'    => $result['product'],
             'storefrontOrder' => true,
         ]);
     }
 
-    private function cartKey(int $tenantId): string
-    {
-        return 'shop_cart_' . $tenantId;
-    }
+    // ================================================================
+    //  Order status tracking
+    // ================================================================
 
-    private function getCart(int $tenantId): array
+    public function orderStatus(string $slug, int $orderId): ResponseInterface|string
     {
-        return session()->get($this->cartKey($tenantId)) ?? [];
-    }
+        $tenantId = $this->tenantId();
 
-    private function saveCart(int $tenantId, array $cart): void
-    {
-        session()->set($this->cartKey($tenantId), $cart);
-    }
+        $order = db_connect()->table('pos_transactions')
+            ->where('tenant_id', $tenantId)
+            ->where('id', $orderId)
+            ->where('storefront_order', 1)
+            ->get(1)
+            ->getRowArray();
 
-    private function findCartItemIndex(array $cart, int $productId): ?int
-    {
-        foreach ($cart as $index => $item) {
-            if ((int) ($item['product_id'] ?? 0) === $productId) {
-                return $index;
-            }
+        if (! $order) {
+            throw PageNotFoundException::forPageNotFound();
         }
 
-        return null;
+        $items = json_decode((string) ($order['items'] ?? '[]'), true) ?: [];
+
+        // Parse customer info from remarks JSON
+        $remarks = json_decode((string) ($order['remarks'] ?? '{}'), true) ?: [];
+
+        return view('shop/order_status', [
+            'title'   => 'Order #' . $orderId . ' · ' . ($this->tenant()['name'] ?? 'Store'),
+            'metaDesc'=> 'Track your order #' . $orderId . ' status.',
+            'tenant'  => $this->tenant(),
+            'prefs'   => $this->prefs(),
+            'order'   => $order,
+            'items'   => $items,
+            'remarks' => $remarks,
+        ]);
     }
 
-    private function cartSummary(array $cart): array
-    {
-        $total = 0.0;
-        $count = 0;
-
-        foreach ($cart as $item) {
-            $count += 1;
-            $total += (float) ($item['total'] ?? 0);
-        }
-
-        return ['count' => $count, 'total' => $total];
-    }
+    // ================================================================
+    //  Product image proxy
+    // ================================================================
 
     public function image(string $slug, string $filename): ResponseInterface
     {
-        $tenant = $this->resolveTenant($slug);
-        if ($tenant === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
-        $tenantId = (int) $tenant['id'];
-        $prefs    = service('tenantSettingsService')->storefrontForTenant($tenantId);
-        if (empty($prefs['enabled'])) {
-            throw PageNotFoundException::forPageNotFound();
-        }
-
+        $tenantId = $this->tenantId();
         $safeName = basename($filename);
         $path     = WRITEPATH . 'uploads/pos-products/' . $safeName;
 
-        $db = db_connect();
-        $ok = $db->table('products')
+        $ok = db_connect()->table('products')
             ->where('tenant_id', $tenantId)
             ->where('show_on_storefront', 1)
             ->where('image', $safeName)
@@ -528,22 +397,9 @@ class Shop extends BaseController
             ->setBody((string) file_get_contents($path));
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function resolveTenant(string $slug): ?array
-    {
-        $slug = strtolower(trim($slug));
-        if ($slug === '') {
-            return null;
-        }
-
-        return db_connect()->table('tenants')
-            ->where('slug', $slug)
-            ->where('is_active', 1)
-            ->get(1)
-            ->getRowArray() ?: null;
-    }
+    // ================================================================
+    //  Private helpers
+    // ================================================================
 
     private function maybeIncrementViews(int $tenantId, int $productId): void
     {
@@ -559,5 +415,31 @@ class Shop extends BaseController
             ->where('id', $productId)
             ->set('view_count', 'view_count + 1', false)
             ->update();
+    }
+
+    /**
+     * Return a cart action response — JSON for AJAX, redirect for normal POST.
+     */
+    private function cartResponse(bool $success, string $message, ?string $redirectUrl = null): ResponseInterface
+    {
+        if ($this->request->isAJAX()) {
+            $tenantId = $this->tenantId();
+            $summary  = $this->cartService->summary($tenantId);
+
+            return $this->response->setJSON([
+                'success'   => $success,
+                'message'   => $message,
+                'cartCount' => $summary['count'],
+                'cartTotal' => $summary['total'],
+            ]);
+        }
+
+        $flashKey = $success ? 'cartSuccess' : 'cartError';
+
+        if ($redirectUrl) {
+            return redirect()->to($redirectUrl)->with($flashKey, $message);
+        }
+
+        return redirect()->back()->with($flashKey, $message);
     }
 }

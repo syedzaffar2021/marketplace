@@ -14,6 +14,7 @@ use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
 use \App\Filters\AccessGuardFilter;
 use App\Filters\TenantFilter;
+use App\Filters\ShopTenantFilter;
 
 class Filters extends BaseFilters
 {
@@ -38,6 +39,7 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'accessguard'   => AccessGuardFilter::class,
         'tenant'        => TenantFilter::class,
+        'shopTenant'    => ShopTenantFilter::class,
     ];
 
     /**
@@ -116,5 +118,20 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        'csrf' => [
+            'before' => [
+                'shop/*/cart/add',
+                'shop/*/cart/update',
+                'shop/*/cart/remove',
+                'shop/*/cart/clear',
+                'shop/*/checkout',
+            ],
+        ],
+        'shopTenant' => [
+            'before' => [
+                'shop/*',
+            ],
+        ],
+    ];
 }
