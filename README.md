@@ -285,7 +285,8 @@ Issues and suggestions are welcome!
 
 ## **License**
 
-MIT — feel free to use this starter in personal or commercial projects.
+Commercial Project  
+For pricing and licensing, please contact the developer
 
 ---
 
