@@ -124,6 +124,17 @@ class Settings extends BaseController
             $idleTimeout     = (int) $this->request->getPost('idleTimeoutMinutes');
 
             if ($siteName === '') {
+                $logo = $this->request->getFile('siteLogo');
+                log_message('error', 'General settings request lost siteName. {diagnostics}', [
+                    'diagnostics' => json_encode([
+                        'contentType'   => $this->request->getHeaderLine('Content-Type'),
+                        'contentLength' => $this->request->getHeaderLine('Content-Length'),
+                        'postKeys'      => array_keys((array) $this->request->getPost()),
+                        'logoError'     => $logo?->getError(),
+                        'logoSize'      => $logo?->getSize(),
+                    ], JSON_UNESCAPED_SLASHES),
+                ]);
+
                 return $this->response->setJSON(['success' => false, 'message' => 'Site name is required.'])
                     ->setStatusCode(400);
             }

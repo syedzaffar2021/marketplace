@@ -1,3 +1,227 @@
+let saleTabs = [];
+let activeSaleTabId = null;
+
+function initSaleTabs() {
+    try {
+        const storedTabs = localStorage.getItem('pos_sale_tabs');
+        const storedActiveTabId = localStorage.getItem('pos_active_sale_tab_id');
+        if (storedTabs) {
+            saleTabs = JSON.parse(storedTabs);
+        }
+        if (storedActiveTabId) {
+            activeSaleTabId = storedActiveTabId;
+        }
+    } catch (e) {
+        console.error('Error loading sale tabs from localStorage', e);
+    }
+
+    if (!saleTabs || !saleTabs.length) {
+        saleTabs = [];
+        createNewSaleTab(false);
+    } else if (!activeSaleTabId || !saleTabs.some(t => t.id === activeSaleTabId)) {
+        activeSaleTabId = saleTabs[0].id;
+    }
+}
+
+function generateTabId() {
+    return 'tab_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+function createNewSaleTab(shouldRender = true) {
+    if (activeSaleTabId && saleTabs.length > 0) {
+        saveActiveTabState();
+    }
+
+    const newId = generateTabId();
+    let maxNum = 0;
+    saleTabs.forEach(t => {
+        const match = t.defaultLabel.match(/^Tab\s+(\d+)$/);
+        if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > maxNum) maxNum = num;
+        }
+    });
+
+    const newTab = {
+        id: newId,
+        defaultLabel: `Tab ${maxNum + 1}`,
+        customerName: "",
+        customerMobile: "",
+        paymentMethod: "cash",
+        bankAccountId: "",
+        remarks: "",
+        preBooking: false,
+        deliveryDate: "",
+        cart: [],
+        received: ""
+    };
+
+    saleTabs.push(newTab);
+    activeSaleTabId = newId;
+    saveTabsToStorage();
+
+    if (shouldRender) {
+        renderSale('sale');
+    }
+}
+
+function saveTabsToStorage() {
+    try {
+        localStorage.setItem('pos_sale_tabs', JSON.stringify(saleTabs));
+        localStorage.setItem('pos_active_sale_tab_id', activeSaleTabId);
+    } catch (e) {
+        console.error('Error saving sale tabs to localStorage', e);
+    }
+}
+
+function saveActiveTabState() {
+    if (currentEditTxId) return;
+
+    const activeTab = saleTabs.find(t => t.id === activeSaleTabId);
+    if (!activeTab) return;
+
+    const customerEl = document.getElementById('saleCustomer');
+    const mobileEl = document.getElementById('saleMobile');
+    const paymentMethodEl = document.getElementById('salePaymentMethod');
+    const bankAccountEl = document.getElementById('saleBankAccount');
+    const remarksEl = document.getElementById('saleRemarks');
+    const preBookingEl = document.getElementById('salePreBooking');
+    const deliveryDateEl = document.getElementById('saleDeliveryDate');
+    const receivedEl = document.getElementById('saleReceived');
+
+    if (customerEl) activeTab.customerName = customerEl.value;
+    if (mobileEl) activeTab.customerMobile = mobileEl.value;
+    if (paymentMethodEl) activeTab.paymentMethod = paymentMethodEl.value;
+    if (bankAccountEl) activeTab.bankAccountId = bankAccountEl.value;
+    if (remarksEl) activeTab.remarks = remarksEl.value;
+    if (preBookingEl) activeTab.preBooking = preBookingEl.checked;
+    if (deliveryDateEl) activeTab.deliveryDate = deliveryDateEl.value;
+    if (receivedEl) activeTab.received = receivedEl.value;
+
+    activeTab.cart = JSON.parse(JSON.stringify(saleCart || []));
+
+    saveTabsToStorage();
+    updateTabLabelsInUI();
+}
+
+function updateTabLabelsInUI() {
+    saleTabs.forEach(tab => {
+        const tabBtn = document.getElementById(`btn-${tab.id}`);
+        if (tabBtn) {
+            const labelTextSpan = tabBtn.querySelector('.tab-label-text');
+            if (labelTextSpan) {
+                const label = tab.customerName.trim() ? tab.customerName.trim() : tab.defaultLabel;
+                labelTextSpan.textContent = label.length > 15 ? label.substring(0, 12) + '...' : label;
+                labelTextSpan.title = label;
+            }
+
+            const badgeSpan = tabBtn.querySelector('.tab-cart-badge');
+            if (badgeSpan) {
+                const count = tab.cart ? tab.cart.length : 0;
+                badgeSpan.textContent = count;
+                badgeSpan.style.display = count > 0 ? 'inline-block' : 'none';
+            }
+        }
+    });
+
+    const activeTab = saleTabs.find(t => t.id === activeSaleTabId);
+    const activeTabNameDisplay = document.getElementById('activeTabNameDisplay');
+    if (activeTabNameDisplay && activeTab) {
+        activeTabNameDisplay.textContent = activeTab.customerName.trim() ? activeTab.customerName.trim() : activeTab.defaultLabel;
+    }
+}
+
+function renderSaleTabsHeader() {
+    const container = document.getElementById('saleTabsBarContainer');
+    if (!container) return;
+
+    if (currentEditTxId) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const tabsHtml = saleTabs.map(tab => {
+        const isActive = tab.id === activeSaleTabId;
+        const btnClass = isActive ? 'btn-primary' : 'btn-outline-secondary';
+        const label = tab.customerName.trim() ? tab.customerName.trim() : tab.defaultLabel;
+        const truncatedLabel = label.length > 15 ? label.substring(0, 12) + '...' : label;
+        const count = tab.cart ? tab.cart.length : 0;
+        const badgeStyle = count > 0 ? 'display: inline-block;' : 'display: none;';
+
+        return `
+            <div class="btn-group btn-group-sm me-1 mb-2" role="group" id="group-${tab.id}">
+                <button type="button" class="btn ${btnClass} d-flex align-items-center gap-2" id="btn-${tab.id}" onclick="switchSaleTab('${tab.id}')" style="border-top-right-radius: 0; border-bottom-right-radius: 0;">
+                    <span class="tab-label-text" title="${escapeHtml(label)}">${escapeHtml(truncatedLabel)}</span>
+                    <span class="badge bg-danger tab-cart-badge" style="${badgeStyle}">${count}</span>
+                </button>
+                <button type="button" class="btn ${btnClass} px-2" onclick="closeSaleTab(event, '${tab.id}')" title="Close Tab" style="border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(255,255,255,0.2);">
+                    <i class="fa fa-times" style="font-size: 0.85em;"></i>
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div class="d-flex flex-wrap align-items-center mb-3 pb-2 border-bottom justify-content-between gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-1">
+                ${tabsHtml}
+                <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick="createNewSaleTab()" title="New Tab">
+                    <i class="fa fa-plus me-1"></i> New Tab
+                </button>
+            </div>
+            <div class="text-muted small mb-2">
+                Active tab: <strong id="activeTabNameDisplay"></strong>
+            </div>
+        </div>
+    `;
+
+    const activeTab = saleTabs.find(t => t.id === activeSaleTabId);
+    const activeTabNameDisplay = document.getElementById('activeTabNameDisplay');
+    if (activeTabNameDisplay && activeTab) {
+        activeTabNameDisplay.textContent = activeTab.customerName.trim() ? activeTab.customerName.trim() : activeTab.defaultLabel;
+    }
+}
+
+function switchSaleTab(tabId) {
+    if (tabId === activeSaleTabId) return;
+    saveActiveTabState();
+    activeSaleTabId = tabId;
+    saveTabsToStorage();
+    renderSale('sale');
+}
+
+async function closeSaleTab(event, tabId) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+
+    const tabIndex = saleTabs.findIndex(t => t.id === tabId);
+    if (tabIndex === -1) return;
+
+    const tab = saleTabs[tabIndex];
+    const hasItems = tab.cart && tab.cart.length > 0;
+
+    if (hasItems) {
+        const confirmed = await posConfirm('Are you sure you want to close "' + (tab.customerName.trim() || tab.defaultLabel) + '"? The cart items will be lost.');
+        if (!confirmed) return;
+    }
+
+    saleTabs.splice(tabIndex, 1);
+
+    if (activeSaleTabId === tabId) {
+        if (saleTabs.length > 0) {
+            const nextActiveIndex = Math.min(tabIndex, saleTabs.length - 1);
+            activeSaleTabId = saleTabs[nextActiveIndex].id;
+        } else {
+            createNewSaleTab(false);
+        }
+    }
+
+    saveTabsToStorage();
+    renderSale('sale');
+}
+
 async function renderSale(type = 'sale') {
     let editTx = null;
     if (currentEditTxId) {
@@ -27,7 +251,11 @@ async function renderSale(type = 'sale') {
         if (type === 'purchase') {
             advanceCart = [];
         } else {
-            saleCart = [];
+            if (!saleTabs || !saleTabs.length) {
+                initSaleTabs();
+            }
+            const activeTab = saleTabs.find(t => t.id === activeSaleTabId) || saleTabs[0];
+            saleCart = activeTab.cart || [];
         }
     }
 
@@ -161,6 +389,7 @@ async function renderSale(type = 'sale') {
                     <h5 class="mb-0">${currentEditTxId ? 'Edit' : 'New'} Sale ${currentEditTxId ? `(#${currentEditTxId})` : ''}</h5>
                     <span class="text-muted small">${showSaleBarcodeField() ? '<i class="fa fa-barcode me-1"></i>Scan → Enter adds line · ' : ''}Save sale below</span>
                 </div>
+                <div id="saleTabsBarContainer"></div>
                 <div class="row">
                     <div class="col-lg-4">
                         ${showSaleBarcodeField() ? `
@@ -346,6 +575,49 @@ async function renderSale(type = 'sale') {
         updateAdvanceTotals();
         togglePurchaseBankAccount();
     } else {
+        renderSaleTabsHeader();
+
+        if (!currentEditTxId) {
+            const activeTab = saleTabs.find(t => t.id === activeSaleTabId) || saleTabs[0];
+
+            const customerEl = document.getElementById('saleCustomer');
+            const mobileEl = document.getElementById('saleMobile');
+            const paymentMethodEl = document.getElementById('salePaymentMethod');
+            const remarksEl = document.getElementById('saleRemarks');
+            const preBookingEl = document.getElementById('salePreBooking');
+            const deliveryDateEl = document.getElementById('saleDeliveryDate');
+            const receivedEl = document.getElementById('saleReceived');
+
+            if (customerEl) customerEl.value = activeTab.customerName || '';
+            if (mobileEl) mobileEl.value = activeTab.customerMobile || '';
+            if (paymentMethodEl) paymentMethodEl.value = activeTab.paymentMethod || 'cash';
+            if (remarksEl) remarksEl.value = activeTab.remarks || '';
+            if (preBookingEl) preBookingEl.checked = !!activeTab.preBooking;
+            if (deliveryDateEl) deliveryDateEl.value = activeTab.deliveryDate || '';
+            if (receivedEl) receivedEl.value = activeTab.received || '';
+
+            toggleSaleBankAccount();
+            if (activeTab.bankAccountId && document.getElementById('saleBankAccount')) {
+                document.getElementById('saleBankAccount').value = activeTab.bankAccountId;
+            }
+            toggleSaleDeliveryDate();
+        }
+
+        if (!currentEditTxId) {
+            const inputsToTrack = [
+                'saleCustomer', 'saleMobile', 'salePaymentMethod', 'saleBankAccount',
+                'saleRemarks', 'salePreBooking', 'saleDeliveryDate', 'saleReceived'
+            ];
+            inputsToTrack.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    const eventType = el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date' ? 'change' : 'input';
+                    el.removeEventListener(eventType, saveActiveTabState);
+                    el.addEventListener(eventType, saveActiveTabState);
+                }
+            });
+        }
+
         loadSaleProducts();
         renderSaleCart();
         calcRemaining();
@@ -376,6 +648,7 @@ function updateCustomerAutoFill() {
             input.value = customer.name || input.value;
             mobileInput.value = customer.mobile || '';
         }
+        if (typeof saveActiveTabState === 'function') saveActiveTabState();
     });
 
     mobileInput.addEventListener('change', () => {
@@ -384,6 +657,7 @@ function updateCustomerAutoFill() {
         if (customer) {
             input.value = customer.name || '';
         }
+        if (typeof saveActiveTabState === 'function') saveActiveTabState();
     });
 }
 
@@ -440,6 +714,7 @@ async function renderRestaurantSale() {
     `;
 
     document.getElementById('posContent').innerHTML = `
+        <div id="saleTabsBarContainer"></div>
         <div class="row">
             <div class="col-lg-6 pr-lg-1">
                 <div class="card h-100">
@@ -513,6 +788,37 @@ async function renderRestaurantSale() {
             </div>
         </div>
     `;
+
+    // 1. Render the tabs header
+    renderSaleTabsHeader();
+    
+    // 2. If NOT editing, populate the inputs from the active tab
+    if (!currentEditTxId) {
+        const activeTab = saleTabs.find(t => t.id === activeSaleTabId) || saleTabs[0];
+        
+        const customerEl = document.getElementById('saleCustomer');
+        const mobileEl = document.getElementById('saleMobile');
+        const remarksEl = document.getElementById('saleRemarks');
+        const receivedEl = document.getElementById('saleReceived');
+        
+        if (customerEl) customerEl.value = activeTab.customerName || '';
+        if (mobileEl) mobileEl.value = activeTab.customerMobile || '';
+        if (remarksEl) remarksEl.value = activeTab.remarks || '';
+        if (receivedEl) receivedEl.value = activeTab.received || '';
+    }
+    
+    // 3. Attach event listeners to auto-save tab state on inputs
+    if (!currentEditTxId) {
+        const inputsToTrack = ['saleCustomer', 'saleMobile', 'saleRemarks', 'saleReceived'];
+        inputsToTrack.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                const eventType = el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date' ? 'change' : 'input';
+                el.removeEventListener(eventType, saveActiveTabState);
+                el.addEventListener(eventType, saveActiveTabState);
+            }
+        });
+    }
 
     renderSaleCart();
     calcRemaining();
@@ -767,7 +1073,16 @@ function updateSaleTotals() {
     if (totalField) totalField.value = formatAmount(total);
     const totalDisplay = document.getElementById('saleTotalDisplay');
     if (totalDisplay) totalDisplay.textContent = 'Rs ' + formatAmount(total);
+
+    // Support restaurant POS total display element
+    const totalText = document.getElementById('saleTotalText');
+    if (totalText) totalText.textContent = formatAmount(total);
+
     calcRemaining();
+
+    if (typeof saveActiveTabState === 'function') {
+        saveActiveTabState();
+    }
 }
 
 function calcRemaining() {
@@ -920,9 +1235,26 @@ async function saveSale() {
         return;
     }
 
-    posToast(currentEditTxId ? 'Sale updated.' : 'Sale saved.');
+    const isEdit = !!currentEditTxId;
+    posToast(isEdit ? 'Sale updated.' : 'Sale saved.');
     saleCart = [];
     currentEditTxId = null;
+
+    if (!isEdit) {
+        const savedTabId = activeSaleTabId;
+        const tabIndex = saleTabs.findIndex(t => t.id === savedTabId);
+        if (tabIndex !== -1) {
+            saleTabs.splice(tabIndex, 1);
+            if (saleTabs.length > 0) {
+                const nextActiveIndex = Math.min(tabIndex, saleTabs.length - 1);
+                activeSaleTabId = saleTabs[nextActiveIndex].id;
+            } else {
+                createNewSaleTab(false);
+            }
+            saveTabsToStorage();
+        }
+    }
+
     posEndSave();
     await loadData();
     if (document.getElementById('navSalesList')) {

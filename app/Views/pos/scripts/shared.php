@@ -506,6 +506,7 @@ function salePayFullAmount() {
     if (el) {
         el.value = formatAmount(total);
         calcRemaining();
+        if (typeof saveActiveTabState === 'function') saveActiveTabState();
     }
 }
 
@@ -514,6 +515,7 @@ function salePayCredit() {
     if (el) {
         el.value = formatAmount(0);
         calcRemaining();
+        if (typeof saveActiveTabState === 'function') saveActiveTabState();
     }
 }
 
