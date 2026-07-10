@@ -1,4 +1,7 @@
-const apiUrl = '<?= site_url('pos') ?>';
+// Keep API calls on the same origin as the page. An absolute site_url() can
+// point at a stale production host when the application is reached through a
+// new domain or reverse proxy, causing otherwise valid /pos routes to 404.
+const apiUrl = <?= json_encode(rtrim(parse_url(site_url('pos'), PHP_URL_PATH) ?: '/pos', '/')) ?>;
 const initialPanel = '<?= esc($initialPanel ?? 'dashboard') ?>';
 const posType = '<?= esc($posType ?? (string) (setting('Site.posType') ?? 'construction')) ?>';
 const siteName = '<?= esc($siteName ?? 'Construction POS') ?>';
@@ -327,10 +330,29 @@ async function fetchServerPage(endpoint, key) {
     }
     
     const separator = endpoint.includes('?') ? '&' : '?';
-    const url = `${apiUrl}${endpoint}${separator}paginate=1&page=${page}&perPage=${perPage}&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}${extraParams}`;
+    const url = `${apiUrl}${endpoint}${separator}api=1&paginate=1&page=${page}&perPage=${perPage}&search=${qs}&sortBy=${sortBy}&sortDir=${sortDir}${extraParams}`;
     
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
-    const result = await resp.json();
+    const payload = await resp.json().catch(() => null);
+
+    if (!resp.ok) {
+        const message = payload && (payload.message || payload.error)
+            ? (payload.message || payload.error)
+            : `Request failed with status ${resp.status}`;
+        throw new Error(message);
+    }
+
+    // Older deployments return the rows directly. Keep them usable while the
+    // paginated controller response rolls out; pagination controls are simply
+    // omitted for that legacy response shape.
+    const result = Array.isArray(payload)
+        ? { data: payload, pagination: null }
+        : payload;
+
+    if (!result || !Array.isArray(result.data)) {
+        throw new Error('The server returned an invalid paginated response.');
+    }
+
     if (result.data && endpoint.includes('/transactions')) {
         result.data.forEach(tx => {
             const idx = state.transactions.findIndex(t => String(t.id) === String(tx.id));

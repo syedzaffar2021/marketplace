@@ -1128,11 +1128,25 @@ async function showEntityHistory(type, id) {
     // - the dynamically-computed remaining subquery
     const filter = type === 'customer' ? `customer_id=${id}` : `company_id=${id}`;
     const resp = await fetch(
-        `${apiUrl}/transactions?${filter}&paginate=1&perPage=500`,
+        `${apiUrl}/transactions?api=1&${filter}&paginate=1&perPage=500`,
         { headers: { 'Accept': 'application/json' } }
     );
-    const result = await resp.json();
-    const transactions = result.data || [];
+    const result = await resp.json().catch(() => null);
+    if (!resp.ok) {
+        const message = result && (result.message || result.error)
+            ? (result.message || result.error)
+            : `Request failed with status ${resp.status}`;
+        posToast(message, 'error');
+        return;
+    }
+
+    // Support both the legacy raw-array response and the paginated
+    // { data, pagination } response used by newer deployments.
+    const responseTransactions = Array.isArray(result)
+        ? result
+        : (result && Array.isArray(result.data) ? result.data : []);
+    const entityIdField = type === 'customer' ? 'customer_id' : 'company_id';
+    const transactions = responseTransactions.filter(tx => String(tx[entityIdField]) === String(id));
 
     const entity = type === 'customer' ? getCustomer(id) : getCompany(id);
     const entityName = entity?.name || (type === 'customer' ? `Customer #${id}` : `Supplier #${id}`);
@@ -1172,9 +1186,10 @@ async function showEntityHistory(type, id) {
                     <td>${formatSiteDate(tx.date)}</td>
                     <td>${(tx.type || '').replace(/_/g, ' ').toUpperCase()}</td>
                     <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
+                    <td>${escapeHtml(tx.remarks || '') || '—'}</td>
                     <td>${formatAmount(tx.total)}</td>
                     <td>${formatAmount(tx.paid)} ${paymentMethodBadge(tx.payment_method)}</td>
-                    <td>${formatAmount(tx.remaining)}</td>
+                    <!--td>${formatAmount(tx.remaining)}</td-->
                 </tr>
             `;
         }).join('');
@@ -1190,12 +1205,13 @@ async function showEntityHistory(type, id) {
                         <th class="history-sort-date" role="button" tabindex="0" style="cursor:pointer" aria-label="Sort by date">Date ${getDateSortIcon()}</th>
                         <th>Type</th>
                         <th>Items</th>
+                        <th>Notes</th>
                         <th>Total</th>
                         <th>Paid</th>
-                        <th>Balance</th>
+                        <!--th>Balance</th-->
                     </tr>
                 </thead>
-                <tbody>${rows || '<tr><td colspan="6" class="text-center">No transactions found</td></tr>'}</tbody>
+                <tbody>${rows || '<tr><td colspan="7" class="text-center">No transactions found</td></tr>'}</tbody>
             </table>
             <div class="row mt-3">
                 <div class="col-md-6 offset-md-6 text-end">
@@ -1245,6 +1261,7 @@ function printEntityHistory(type, id, transactions, entityName, title, totalPurc
             <td>${formatSiteDate(tx.date)}</td>
             <td>${(tx.type || '').replace('_', ' ').toUpperCase()}</td>
             <td>${getItemHistorySummary(getTransactionItems(tx))}</td>
+            <td>${escapeHtml(tx.remarks || '') || '—'}</td>
             <td>${formatAmount(tx.total)}</td>
             <td>${formatAmount(tx.paid)}</td>
             <td>${paymentMethodLabel(tx.payment_method)}</td>
@@ -1272,8 +1289,8 @@ ${renderReceiptBranding(title, formatSiteDate(new Date()), [
             `Printed: ${new Date().toLocaleString()}`
         ])}
         <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Total</th><th>Paid</th><th>Method</th><th>Balance</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="7">No transactions found</td></tr>'}</tbody>
+            <thead><tr><th>Date</th><th>Type</th><th>Items</th><th>Notes</th><th>Total</th><th>Paid</th><th>Method</th><th>Balance</th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="8">No transactions found</td></tr>'}</tbody>
         </table>
         <div class="totals">
             <p>Total ${type === 'customer' ? 'Sales' : 'Purchases'}: Rs ${formatAmount(totalPurchases)}</p>
@@ -1320,6 +1337,35 @@ function sendHistoryWhatsapp(type, entityName, mobile, transactions, totalPurcha
     message += `\nThank you for your business!`;
 
     const whatsappUrl = `https://web.whatsapp.com/send?phone=${encodeURIComponent(normalizedMobile)}&text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, '_blank', 'noopener');
+}
+
+function sendSaleWhatsapp(id) {
+    const tx = state.transactions.find(transaction => String(transaction.id) === String(id));
+    if (!tx) {
+        posToast('Sale data is not loaded. Please refresh the page.', 'error');
+        return;
+    }
+
+    const customer = getCustomer(tx.customer_id);
+    const mobile = normalizeWhatsappNumber(tx.customer_mobile || customer?.mobile || '');
+    if (!mobile) {
+        posToast('Customer mobile number is missing or invalid.', 'error');
+        return;
+    }
+
+    const customerName = tx.customer_name || customer?.name || 'Customer';
+    const itemNames = getItemNames(getTransactionItems(tx));
+    let message = `Assalam o Alaikum ${customerName}, here is your sale receipt from ${siteName}.\n\n`;
+    message += `Date: ${formatSiteDate(tx.date)}\n`;
+    message += `Items: ${itemNames}\n`;
+    message += `Total: Rs ${formatAmount(tx.total)}\n`;
+    message += `Paid: Rs ${formatAmount(tx.paid)}\n`;
+    message += `Remaining: Rs ${formatAmount(tx.remaining)}\n`;
+    if (tx.remarks) message += `Notes: ${tx.remarks}\n`;
+    message += `\nThank you for your business!`;
+
+    const whatsappUrl = `https://web.whatsapp.com/send?phone=${encodeURIComponent(mobile)}&text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank', 'noopener');
 }
 
