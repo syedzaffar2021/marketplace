@@ -307,6 +307,56 @@ function closeReceivePaymentForm() {
     hidePosModal('receivePaymentModal');
 }
 
+function openCustomerReceivePaymentForm(customerId, customerName, balance) {
+    document.getElementById('rpTxId').value = '';
+    document.getElementById('rpCustomerId').value = customerId;
+    document.getElementById('rpCustomer').value = customerName || 'Customer';
+    document.getElementById('rpRemaining').value = formatAmount(balance);
+    document.getElementById('rpAmount').value = '';
+    document.getElementById('rpPaymentMethod').value = 'cash';
+    toggleRpBankAccount();
+    if (document.getElementById('receivePaymentModal')) showPosModal('receivePaymentModal');
+    setTimeout(() => document.getElementById('rpAmount')?.focus(), 300);
+}
+
+async function saveCustomerDirectPayment() {
+    const customerId = parseInt(document.getElementById('rpCustomerId').value, 10);
+    const amount     = parseAmount(document.getElementById('rpAmount').value);
+    const paymentMethod   = document.getElementById('rpPaymentMethod')?.value || 'cash';
+    const bankAccountId   = document.getElementById('rpBankAccount')?.value || null;
+
+    if (!customerId) {
+        posToast('Customer not identified. Please reopen the form.', 'error');
+        return;
+    }
+    if (amount <= 0) {
+        posToast('Please enter a valid amount.', 'error');
+        return;
+    }
+
+    const response = await fetch(apiUrl + '/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+            type: 'payment_received',
+            customer_id: customerId,
+            paid: amount,
+            payment_method: paymentMethod,
+            bank_account_id: bankAccountId || null
+        })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success === false) {
+        posToast(result.message || 'Failed to record payment.', 'error');
+        return;
+    }
+
+    closeReceivePaymentForm();
+    await loadData();
+    renderCustomers();
+    posToast('Payment recorded successfully.');
+}
+
 function openPurchasePaymentForm(txId) {
     const tx = _pendingTxCache[txId];
     if (!tx) {
@@ -326,6 +376,15 @@ function openPurchasePaymentForm(txId) {
 
 function closePurchasePaymentForm() {
     hidePosModal('receivePurchaseModal');
+}
+
+function handleReceivePaymentSave() {
+    const txId = document.getElementById('rpTxId')?.value;
+    if (txId) {
+        savePaymentReceipt();
+    } else {
+        saveCustomerDirectPayment();
+    }
 }
 
 async function savePaymentReceipt() {

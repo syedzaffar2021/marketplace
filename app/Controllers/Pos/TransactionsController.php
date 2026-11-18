@@ -344,6 +344,11 @@ class TransactionsController extends BasePosController
             $this->checkPermission('pos.purchase.create');
         }
 
+        // Direct customer payment (not tied to a specific sale transaction)
+        if ($type === 'payment_received' && ! empty($post['customer_id']) && empty($post['transaction_id'])) {
+            return $this->storeCustomerDirectPayment($post);
+        }
+
         if ($type === 'payment_received' && ! empty($post['transaction_id'])) {
             $response = $this->storeCustomerPayment($post);
             if ($response) {
@@ -548,6 +553,45 @@ class TransactionsController extends BasePosController
     protected function makePettyCashVoucherNo(string $prefix = 'PC'): string
     {
         return substr($prefix . '-' . time(), 0, 20);
+    }
+
+    protected function storeCustomerDirectPayment(array $post)
+    {
+        $customerId   = (int) ($post['customer_id'] ?? 0);
+        $paymentAmount = (float) ($post['paid'] ?? 0);
+        $paymentMethod = $this->normalizePaymentMethod($post['payment_method'] ?? null);
+        $bankAccountId = ! empty($post['bank_account_id']) ? (int) $post['bank_account_id'] : null;
+        $remarks       = $post['remarks'] ?? null;
+
+        if ($customerId <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Invalid customer.'], 422);
+        }
+
+        if ($paymentAmount <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Payment amount must be greater than zero.'], 422);
+        }
+
+        $customer = $this->customerModel->find($customerId);
+        if (! $customer) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Customer not found.'], 404);
+        }
+
+        $this->transactionModel->insert([
+            'type'           => 'payment_received',
+            'customer_id'    => $customerId,
+            'paid'           => $paymentAmount,
+            'total'          => $paymentAmount,
+            'remaining'      => 0,
+            'payment_method' => $paymentMethod,
+            'bank_account_id'=> $bankAccountId,
+            'remarks'        => $remarks,
+            'date'           => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->applyFinancialMovement('payment_received', $paymentAmount, $paymentMethod, $bankAccountId);
+        $this->logActivity('payment_received', sprintf('Direct payment of %.2f received from customer "%s"', $paymentAmount, (string) ($customer['name'] ?? ('Customer #' . $customerId))));
+
+        return $this->response->setJSON(['success' => true, 'message' => 'Payment received successfully.']);
     }
 
     protected function storeCustomerPayment(array $post)

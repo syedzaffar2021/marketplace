@@ -135,6 +135,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="rpTxId">
+                <input type="hidden" id="rpCustomerId">
                 <div class="mb-3">
                     <label class="form-label">Customer</label>
                     <input type="text" class="form-control" id="rpCustomer" readonly>
@@ -166,7 +167,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="btnSavePaymentReceipt" onclick="savePaymentReceipt()"><i class="fa-solid fa-floppy-disk me-1"></i>Save &amp; print</button>
+                <button type="button" class="btn btn-primary" id="btnSavePaymentReceipt" onclick="handleReceivePaymentSave()"><i class="fa-solid fa-floppy-disk me-1"></i>Save</button>
             </div>
         </div>
     </div>
