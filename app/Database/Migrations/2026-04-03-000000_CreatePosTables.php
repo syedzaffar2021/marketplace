@@ -52,7 +52,7 @@ class CreatePosTables extends Migration
         // transactions
         $this->forge->addField([
             'id' => [ 'type' => 'INT', 'unsigned' => true, 'auto_increment' => true ],
-            'type' => [ 'type' => 'ENUM', 'constraint' => ['sale', 'purchase', 'advance_payment', 'payment_received'], 'default' => 'sale' ],
+            'type' => [ 'type' => 'ENUM', 'constraint' => ['sale', 'purchase', 'advance_purchase', 'advance_payment', 'payment_received'], 'default' => 'sale' ],
             'product_id' => [ 'type' => 'INT', 'unsigned' => true, 'null' => true ],
             'company_id' => [ 'type' => 'INT', 'unsigned' => true, 'null' => true ],
             'customer_id' => [ 'type' => 'INT', 'unsigned' => true, 'null' => true ],
@@ -64,6 +64,7 @@ class CreatePosTables extends Migration
             'remaining' => [ 'type' => 'DECIMAL', 'constraint' => '14,2', 'default' => 0 ],
             'remarks' => [ 'type' => 'TEXT', 'null' => true ],
             'date' => [ 'type' => 'DATETIME', 'null' => true ],
+            'delivery_date' => [ 'type' => 'DATE', 'null' => true ],
             'created_at' => [ 'type' => 'DATETIME', 'null' => true ],
             'updated_at' => [ 'type' => 'DATETIME', 'null' => true ],
         ]);

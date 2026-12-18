@@ -8,23 +8,33 @@ class AddDeliveryDateToPosTransactions extends Migration
 {
     public function up()
     {
-        // Add delivery_date column
-        $this->forge->addColumn('pos_transactions', [
-            'delivery_date' => [
-                'type' => 'DATE',
-                'null' => true,
-                'after' => 'date'
-            ]
-        ]);
+        if (! $this->db->tableExists('pos_transactions')) {
+            return;
+        }
 
-        // Modify the type enum to include 'advance_purchase'
+        if (! $this->db->fieldExists('delivery_date', 'pos_transactions')) {
+            $this->forge->addColumn('pos_transactions', [
+                'delivery_date' => [
+                    'type' => 'DATE',
+                    'null' => true,
+                    'after' => 'date'
+                ]
+            ]);
+        }
+
         $this->db->query("ALTER TABLE pos_transactions MODIFY COLUMN type ENUM('sale', 'purchase', 'advance_purchase', 'advance_payment', 'payment_received') DEFAULT 'sale'");
     }
 
     public function down()
     {
-        $this->forge->dropColumn('pos_transactions', 'delivery_date');
-        // Revert the enum
+        if (! $this->db->tableExists('pos_transactions')) {
+            return;
+        }
+
+        if ($this->db->fieldExists('delivery_date', 'pos_transactions')) {
+            $this->forge->dropColumn('pos_transactions', 'delivery_date');
+        }
+
         $this->db->query("ALTER TABLE pos_transactions MODIFY COLUMN type ENUM('sale', 'purchase', 'advance_payment', 'payment_received') DEFAULT 'sale'");
     }
 }

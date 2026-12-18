@@ -16,7 +16,7 @@ class App extends BaseConfig
      *
      * E.g., QDJhTFD87uSxLuN
      */
-    public string $baseURL = 'http://constructionpos.loc/';
+    public string $baseURL = 'http://localhost:8080/';
 
     /**
      * Allowed Hostnames in the Site URL other than the hostname in the baseURL.
