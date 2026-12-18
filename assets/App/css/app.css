@@ -1,6 +1,6 @@
 /* ===============================
    CATEGORY LIST
-=============================== */
+   =============================== */
 #categoryList .cat-actions {
     display: inline-flex;
     gap: .25rem;
@@ -14,7 +14,7 @@
 
 /* ===============================
    TREE STRUCTURE
-=============================== */
+   =============================== */
 .tree, .tree ul {
     list-style: none;
     padding-left: 1rem;
@@ -101,7 +101,7 @@ li:hover > .tree-actions {
 
 /* ===============================
    MESSAGES STRUCTURE
-=============================== */
+   =============================== */
 .dropdown-menu-messages .list-group-item {
     cursor: pointer;
     border-left: 0;
@@ -121,9 +121,7 @@ li:hover > .tree-actions {
 
 /* ===============================
    APP SHELL — usability & POS hardware
-   Touch-first where coarse pointer; keyboard/scanner-friendly focus;
-   calmer cards and motion preferences.
-=============================== */
+   =============================== */
 
 :root {
     --ux-focus-ring: 0 0 0 0.2rem rgba(13, 110, 253, 0.35);
@@ -142,7 +140,6 @@ li:hover > .tree-actions {
     }
 }
 
-/* Keyboard / barcode scanner tab order — clear focus */
 a:focus-visible,
 button:focus-visible,
 .btn:focus-visible,
@@ -172,7 +169,6 @@ textarea:focus-visible {
     border-top-right-radius: calc(var(--ux-radius) - 1px);
 }
 
-/* Navbar: comfortable targets on tablets / POS touchscreens */
 @media (pointer: coarse) {
     .navbar-top .ux-icon-btn,
     .navbar-top .ux-navbar-user,
@@ -191,7 +187,6 @@ textarea:focus-visible {
     line-height: 1;
 }
 
-/* Sidebar: larger row hit area on touch */
 @media (pointer: coarse) {
     #sidebarMenu .sidebar .nav-link,
     #sidebarMenu .sidebar .btn-link.nav-link {
@@ -259,7 +254,6 @@ textarea:focus-visible {
     font-size: 0.9rem;
 }
 
-/* POS on small screens: keep controls tappable (do not shrink below defaults) */
 @media (max-width: 1199.98px) {
     .pos-workspace #posContent .table {
         font-size: 0.875rem;
@@ -284,7 +278,6 @@ textarea:focus-visible {
     height: 2.5rem;
 }
 
-/* Data entry: slightly larger fields on coarse pointers (counter / tablet POS) */
 @media (pointer: coarse) {
     .ux-app-shell .form-control:not(.form-control-sm),
     .ux-app-shell .form-select:not(.form-select-sm) {
@@ -298,12 +291,10 @@ textarea:focus-visible {
     }
 }
 
-/* Tables: zebra + hover for long lists */
 .ux-app-shell .table-hover tbody tr:hover {
     --bs-table-hover-bg: rgba(13, 110, 253, 0.045);
 }
 
-/* Modals: comfortable footer buttons on touch */
 @media (pointer: coarse) {
     .modal-footer .btn {
         min-height: 2.65rem;
@@ -639,6 +630,17 @@ textarea:focus-visible {
     align-items: center;
 }
 
+/* Sticky filters on desktop */
+@media (min-width: 1024px) {
+    .shop-filters {
+        position: -webkit-sticky;
+        position: sticky;
+        top: 1.5rem;
+        background: var(--shop-bg);
+        z-index: 50;
+    }
+}
+
 .shop-filters__search {
     position: relative;
     width: 100%;
@@ -671,6 +673,12 @@ textarea:focus-visible {
     box-shadow: 0 0 0 3px var(--shop-primary-light);
 }
 
+.shop-filters__input:focus-visible {
+    outline: none;
+    border-color: var(--shop-primary);
+    box-shadow: 0 0 0 3px var(--shop-primary-light);
+}
+
 .shop-filters__select {
     padding: 0.65rem 0.75rem;
     border: 1px solid var(--shop-border);
@@ -687,6 +695,57 @@ textarea:focus-visible {
 
 .shop-filters__select:focus {
     border-color: var(--shop-primary);
+}
+
+.shop-filters__select:focus-visible {
+    outline: none;
+    border-color: var(--shop-primary);
+    box-shadow: 0 0 0 3px var(--shop-primary-light);
+}
+
+/* Price range filter */
+.shop-filters__price-range {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.shop-range-input {
+    -webkit-appearance: none;
+    width: 40%;
+    height: 6px;
+    background: var(--shop-border);
+    border-radius: 3px;
+    outline: none;
+    cursor: pointer;
+    transition: var(--shop-transition);
+}
+
+.shop-range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--shop-primary);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.shop-range-input::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: var(--shop-primary);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.shop-range-label {
+    font-size: 0.8rem;
+    color: var(--shop-text-muted);
+    font-weight: 500;
+    min-width: 120px;
+    text-align: center;
 }
 
 .shop-filters__active {
@@ -720,20 +779,21 @@ textarea:focus-visible {
     margin-bottom: 2rem;
 }
 
+/* Enhanced card hover */
 .shop-card {
     background: var(--shop-surface);
     border-radius: var(--shop-radius-md);
     overflow: hidden;
     border: 1px solid var(--shop-border);
     box-shadow: var(--shop-shadow-sm);
-    transition: var(--shop-transition);
+    transition: var(--shop-transition), transform 0.3s ease, box-shadow 0.3s ease;
     display: flex;
     flex-direction: column;
 }
 
 .shop-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shop-shadow-lg);
+    transform: translateY(-6px);
+    box-shadow: var(--shop-shadow-md);
     border-color: var(--shop-primary-light);
 }
 
@@ -743,17 +803,18 @@ textarea:focus-visible {
     overflow: hidden;
     background-color: #f1f5f9;
     display: block;
+    transition: transform 0.3s ease;
 }
 
 .shop-card__img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: var(--shop-transition);
+    transition: transform 0.3s ease;
 }
 
 .shop-card:hover .shop-card__img {
-    transform: scale(1.05);
+    transform: scale(1.08);
 }
 
 .shop-card__placeholder {
@@ -765,6 +826,7 @@ textarea:focus-visible {
     color: var(--shop-text-muted);
 }
 
+/* Stock badges */
 .shop-card__badge {
     position: absolute;
     top: 0.75rem;
@@ -784,6 +846,12 @@ textarea:focus-visible {
 
 .shop-card__badge--low {
     background-color: var(--shop-accent);
+}
+
+.shop-card__badge--low::after {
+    content: " · " var(stock);
+    font-size: 0.65rem;
+    font-weight: 500;
 }
 
 .shop-card__body {
@@ -872,6 +940,24 @@ textarea:focus-visible {
 
 .shop-card__buy {
     width: 100%;
+}
+
+/* Quick view modal */
+.shop-quick-view-btn {
+    background-color: var(--shop-surface);
+    border: 1px solid var(--shop-border);
+    border-radius: var(--shop-radius-sm);
+    color: var(--shop-text);
+    font-size: 0.75rem;
+    padding: 0.35rem 0.6rem;
+    cursor: pointer;
+    transition: var(--shop-transition);
+}
+
+.shop-quick-view-btn:hover {
+    background-color: var(--shop-primary);
+    color: white;
+    border-color: var(--shop-primary);
 }
 
 /* Pagination */
@@ -1761,6 +1847,45 @@ textarea:focus-visible {
     line-height: 1.5;
 }
 
+/* Skip links for accessibility */
+.shop-skip-link {
+    position: absolute;
+    left: -999px;
+    top: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+    z-index: -1;
+}
+
+.shop-skip-link:focus {
+    left: 1rem;
+    top: 1rem;
+    width: auto;
+    height: auto;
+    border: 2px solid var(--shop-primary);
+    background: var(--shop-bg);
+    padding: 0.5rem;
+    z-index: 999;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+    .shop-card:hover {
+        transition: none;
+        transform: none;
+    }
+
+    .shop-nav__cart-count--bump {
+        animation: none;
+    }
+
+    .shop-toast--visible {
+        transition: opacity 0.01s;
+    }
+}
+
 /* Utility alignments */
 .text-right {
     text-align: right;
@@ -1834,4 +1959,3 @@ textarea:focus-visible {
         flex-direction: column;
     }
 }
-

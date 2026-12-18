@@ -54,6 +54,7 @@ echo '<!-- Can Switch Tenants: ' . ($canSwitchTenants ? 'Yes' : 'No') . ' -->';
                             <form action="<?= site_url('tenants/switch') ?>" method="post" class="m-0">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="tenant_id" value="<?= esc($tenant['id']) ?>">
+                                <input type="hidden" name="return_url" value="<?= esc(current_url()) ?>">
                                 <button type="submit" class="dropdown-item<?= (int) $tenant['id'] === (int) $currentTenant['id'] ? ' active' : '' ?>">
                                     <?= esc($tenant['name']) ?>
                                 </button>

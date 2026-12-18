@@ -6,7 +6,15 @@ $slug = (string) ($tenant['slug'] ?? '');
 $shopUrl = site_url('shop/' . rawurlencode($slug));
 $cartUrl = site_url('shop/' . rawurlencode($slug) . '/cart');
 $whatsapp = trim((string) ($tenant['contact'] ?? ''));
+$minPrice = isset($products[0]) ? min(array_column($products, 'sale_rate')) : 0;
+$maxPrice = isset($products[0]) ? max(array_column($products, 'sale_rate')) : 10000;
+$priceMinDefault = $priceMin !== null && $priceMin !== '' ? $priceMin : 0;
+$priceMaxDefault = $priceMax !== null && $priceMax !== '' ? $priceMax : ceil($maxPrice/100)*100;
 ?>
+
+<!-- Skip links for accessibility -->
+<a href="#shopProductGrid" class="shop-skip-link">Skip to product grid</a>
+<a href="#shopFilterForm" class="shop-skip-link">Skip to filters</a>
 
 <!-- ── Navbar ── -->
 <nav class="shop-nav" id="shopNav">
@@ -63,10 +71,18 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
             <option value="price_asc" <?= ($sort ?? '') === 'price_asc' ? 'selected' : '' ?>>Price: Low → High</option>
             <option value="price_desc" <?= ($sort ?? '') === 'price_desc' ? 'selected' : '' ?>>Price: High → Low</option>
         </select>
+
+        <!-- Price Range Filter -->
+        <div class="shop-filters__price-range" id="priceRangeFilter">
+            <input type="range" name="price_min" class="shop-range-input" min="0" max="<?= (int)ceil($maxPrice/100)*100 ?>" step="100" value="<?= (int)$priceMinDefault ?>" data-min="0" data-max="<?= (int)ceil($maxPrice/100)*100 ?>">
+            <input type="range" name="price_max" class="shop-range-input" min="0" max="<?= (int)ceil($maxPrice/100)*100 ?>" step="100" value="<?= (int)$priceMaxDefault ?>" data-min="0" data-max="<?= (int)ceil($maxPrice/100)*100 ?>">
+            <span class="shop-range-label" id="priceRangeLabel">Rs. <?= (int)$priceMinDefault ?> - Rs. <?= (int)$priceMaxDefault ?></span>
+        </div>
+
         <button type="submit" class="shop-btn shop-btn--primary shop-filters__btn">Apply</button>
     </form>
 
-    <?php if (! empty($q) || ! empty($category) || ! empty($filter)): ?>
+    <?php if (! empty($q) || ! empty($category) || ! empty($filter) || ! empty($priceMin) || ! empty($priceMax)): ?>
     <div class="shop-filters__active">
         <span class="shop-filters__active-label"><?= esc($totalProducts ?? 0) ?> product<?= ($totalProducts ?? 0) !== 1 ? 's' : '' ?> found</span>
         <a href="<?= $shopUrl ?>" class="shop-filters__clear">Clear filters</a>
@@ -76,6 +92,7 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
 
 <!-- ── Product Grid ── -->
 <div class="shop-container">
+    <div class="shop-grid" id="shopProductGrid">
     <?php if (empty($products)): ?>
         <div class="shop-empty">
             <div class="shop-empty__icon">🔍</div>
@@ -84,7 +101,6 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
             <a href="<?= $shopUrl ?>" class="shop-btn shop-btn--primary">Browse all products</a>
         </div>
     <?php else: ?>
-        <div class="shop-grid" id="shopProductGrid">
             <?php foreach ($products as $p): ?>
                 <?php
                     $href = site_url('shop/' . rawurlencode($slug) . '/product/' . (int) ($p['id'] ?? 0));
@@ -94,10 +110,10 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
                     $lowStock = $stock > 0 && $stock <= 10;
                     $cartItem = $cartByProduct[(int) ($p['id'] ?? 0)] ?? null;
                 ?>
-                <div class="shop-card" id="product-card-<?= (int) ($p['id'] ?? 0) ?>">
+                <div class="shop-card" id="product-card-<?= (int) ($p['id'] ?? 0) ?>" data-product-id="<?= (int) ($p['id'] ?? 0) ?>" data-stock="<?= (int)$stock ?>">
                     <a href="<?= esc($href) ?>" class="shop-card__img-wrap">
                         <?php if ($img): ?>
-                            <img src="<?= esc($img) ?>" class="shop-card__img" alt="<?= esc($p['name'] ?? '') ?>" loading="lazy">
+                            <img src="<?= esc($img) ?>" class="shop-card__img" alt="<?= esc($p['name'] ?? '') ?>" loading="lazy" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw">
                         <?php else: ?>
                             <div class="shop-card__placeholder">
                                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -134,19 +150,35 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
                                 <input type="hidden" name="buy_now" value="1">
                                 <button type="submit" class="shop-btn shop-btn--primary shop-btn--sm shop-card__buy">Buy now</button>
                             </form>
+                            <!-- Quick View Button -->
+                            <button type="button" class="shop-btn shop-btn--outline shop-btn--xs shop-quick-view-btn"
+                                    data-product-id="<?= (int) ($p['id'] ?? 0) ?>"
+                                    data-product-name="<?= esc($p['name'] ?? '') ?>"
+                                    data-product-price="<?= esc(number_format((float) ($p['sale_rate'] ?? 0))) ?>"
+                                    data-product-unit="<?= esc($p['unit'] ?? 'unit') ?>"
+                                    data-product-category="<?= esc($p['category'] ?? '') ?>"
+                                    data-product-image="<?= esc($img) ?>"
+                                    data-product-stock="<?= (int)$stock ?>"
+                                    data-product-instock="<?= $inStock ? 'true' : 'false' ?>"
+                                    data-product-description="<?= esc($p['description'] ?? '') ?>">
+                                Quick View
+                            </button>
                         </div>
                         <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
-        </div>
+    <?php endif; ?>
+    </div>
 
-        <!-- ── Pagination ── -->
-        <?php if (($totalPages ?? 1) > 1): ?>
+    <!-- ── Pagination ── -->
+    <?php if (($totalPages ?? 1) > 1): ?>
         <nav class="shop-pagination" aria-label="Product pages">
             <?php
                 $baseUrl = $shopUrl . '?' . http_build_query(array_filter([
                     'q' => $q, 'category' => $category, 'filter' => $filter, 'sort' => $sort,
+                    'price_min' => $priceMin,
+                    'price_max' => $priceMax,
                 ]));
                 $sep = strpos($baseUrl, '?') !== false ? '&' : '?';
             ?>
@@ -162,14 +194,22 @@ $whatsapp = trim((string) ($tenant['contact'] ?? ''));
                 <a href="<?= esc($baseUrl . $sep . 'page=' . ($page + 1)) ?>" class="shop-pagination__link">Next →</a>
             <?php endif; ?>
         </nav>
-        <?php endif; ?>
     <?php endif; ?>
 </div>
 
-<!-- ── Toast container ── -->
+<!-- Quick View Modal -->
+<div id="quickViewModal" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="quickViewTitle">
+    <div class="modal-overlay" id="quickViewOverlay"></div>
+    <div class="modal-content">
+        <button class="modal-close" id="quickViewClose" aria-label="Close quick view">×</button>
+        <div class="modal-body" id="quickViewBody"></div>
+    </div>
+</div>
+
+<!-- Toast container -->
 <div class="shop-toast-container" id="shopToastContainer"></div>
 
-<!-- ── Back to top ── -->
+<!-- Back to top -->
 <button class="shop-back-top" id="shopBackTop" title="Back to top" aria-label="Back to top">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
 </button>

@@ -161,20 +161,33 @@ class Tenants extends BaseController
     public function switch(): RedirectResponse
     {
         $tenantId = (int) $this->request->getPost('tenant_id');
+        $returnUrl = $this->request->getPost('return_url') ?? '';
         $tenantContext = service('tenantContext');
 
         if (! $tenantContext->canSwitchTenants()) {
-            return redirect()->back()->with('notif_error', 'Tenant switching is not available for this account.');
+            return redirect()->to($returnUrl ?: '/')->with('notif_error', 'Tenant switching is not available for this account.');
         }
 
         foreach ($tenantContext->availableTenants() as $tenant) {
             if ((int) $tenant['id'] === $tenantId) {
                 $tenantContext->setCurrent($tenantId);
-                return redirect()->back()->with('notif_success', 'Tenant switched.');
+                // Stay on the same page — use returned URL, avoid asset files
+                $safeUrl = $returnUrl;
+                if (str_contains($safeUrl, '/assets/') || preg_match('/\\.(css|js|png|jpg|jpeg|svg|ico|webp|mp3|mp4)$/', $safeUrl)) {
+                    $safeUrl = '/';
+                }
+                return redirect()->to($safeUrl)->with('notif_success', 'Tenant switched.');
             }
         }
 
-        return redirect()->back()->with('notif_error', 'You do not have access to that tenant.');
+        // Fallback: redirect to current tenant's shop if no match found
+        $currentTenant = $tenantContext->tenant();
+        if ($currentTenant && isset($currentTenant['slug'])) {
+            return redirect()->to('/shop/' . rawurlencode((string) $currentTenant['slug']))
+                ->with('notif_error', 'You do not have access to that tenant.');
+        }
+
+        return redirect()->to('/')->with('notif_error', 'You do not have access to that tenant.');
     }
 
     public function toggleStatus(int $id): RedirectResponse

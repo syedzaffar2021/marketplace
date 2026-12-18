@@ -64,6 +64,10 @@ class Shop extends BaseController
         $page     = max(1, (int) $this->request->getGet('page'));
         $perPage  = 24;
 
+        // Price filter
+        $priceMin = $this->request->getGet('price_min');
+        $priceMax = $this->request->getGet('price_max');
+
         $builder = $db->table('products')
             ->where('tenant_id', $tenantId)
             ->where('show_on_storefront', 1);
@@ -73,6 +77,14 @@ class Shop extends BaseController
         }
         if ($category !== '') {
             $builder->where('category', $category);
+        }
+        if ($priceMin !== null && $priceMin !== '') {
+            $priceMin = (int)$priceMin;
+            $builder->where('sale_rate >=', $priceMin);
+        }
+        if ($priceMax !== null && $priceMax !== '') {
+            $priceMax = (int)$priceMax;
+            $builder->where('sale_rate <=', $priceMax);
         }
 
         if ($filter === 'top') {
@@ -122,6 +134,16 @@ class Shop extends BaseController
             ->get()
             ->getResultArray();
 
+        // Handle AJAX request for filter preview
+        if ($this->request->isAJAX()) {
+            return view('shop/_product_grid', [
+                'products'      => $products,
+                'cartByProduct' => $this->cartService->indexByProduct($tenantId),
+                'slug'          => $slug,
+                'tenantId'      => $tenantId,
+            ]);
+        }
+
         $data = [
             'title'         => ($this->tenant()['name'] ?? 'Store') . ' · Catalog',
             'metaDesc'      => 'Browse ' . ($this->tenant()['name'] ?? 'our') . ' catalog of construction materials and supplies. Fast delivery, competitive prices.',
@@ -133,6 +155,8 @@ class Shop extends BaseController
             'category'      => $category,
             'filter'        => $filter,
             'sort'          => $sort,
+            'priceMin'      => $priceMin,
+            'priceMax'      => $priceMax,
             'page'          => $page,
             'totalPages'    => $totalPages,
             'totalProducts' => $totalProducts,
