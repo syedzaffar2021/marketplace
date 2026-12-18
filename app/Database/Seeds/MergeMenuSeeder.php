@@ -48,27 +48,13 @@ class MergeMenuSeeder extends Seeder
                         "category_id" => "7",
                         "title" => "Users",
                         "icon" => "fa fa-users",
-                        "route" => "#",
+                        "route" => "users",
                         "permission" => "users.view",
                         "position" => "10",
                         "is_active" => "1",
                         "created_at" => "2025-11-11 00:18:45",
                         "updated_at" => "2025-11-12 23:39:20",
                         "children" => [
-                            [
-                                "id" => "11",
-                                "parent_id" => "1",
-                                "category_id" => "7",
-                                "title" => "Auth Users",
-                                "icon" => "fa fa-user",
-                                "route" => "users",
-                                "permission" => "users.view",
-                                "position" => "5",
-                                "is_active" => "1",
-                                "created_at" => "2025-11-13 00:11:05",
-                                "updated_at" => "2025-11-13 00:12:07",
-                                "children" => []
-                            ],
                             [
                                 "id" => "3",
                                 "parent_id" => "1",
